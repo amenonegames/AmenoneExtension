@@ -35,7 +35,7 @@ https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.
 interface やクラスに属性を書くと、何もしない実装（Null Object）を生成する Source Generator です。生成先は属性を書いた型と同じアセンブリで、asmdef の参照は増えません。Unity 6 以降が対象です。依存はありません。
 
 ```
-https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.nullobjectgenerator#nullobjectgenerator/2.0.1
+https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.nullobjectgenerator#nullobjectgenerator/2.0.2
 ```
 
 ### com.amenone.autocomponentproperty

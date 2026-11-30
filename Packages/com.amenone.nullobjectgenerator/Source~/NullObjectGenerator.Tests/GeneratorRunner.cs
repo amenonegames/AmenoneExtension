@@ -36,11 +36,11 @@ namespace Amenone.NullObjectGenerator.Tests
             return new GeneratorResult(output, generatorDiagnostics, driver.GetRunResult(), allLibraries);
         }
 
-        public static CSharpGeneratorDriver CreateDriver(CSharpParseOptions parseOptions) =>
+        public static CSharpGeneratorDriver CreateDriver(CSharpParseOptions parseOptions, bool trackSteps = true) =>
             CSharpGeneratorDriver.Create(
                 new[] { new NullObjectSourceGenerator().AsSourceGenerator() },
                 parseOptions: parseOptions,
-                driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+                driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: trackSteps));
 
         public static CSharpCompilation CreateCompilation(
             IEnumerable<string> sources,

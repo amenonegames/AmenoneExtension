@@ -9,6 +9,10 @@ namespace Amenone.NullObjectGenerator
     {
         private const string GeneratedTypeSuffix = "AsNullObj";
 
+        // Hint names reject '@', so keyword namespaces such as '@event' are written without it.
+        private static readonly SymbolDisplayFormat UnescapedNamespaceFormat =
+            new SymbolDisplayFormat(typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
+
         public static TargetRead? ReadInterface(GeneratorAttributeSyntaxContext context, CancellationToken cancellationToken)
         {
             if (context.TargetSymbol is not INamedTypeSymbol target || !IsFirstApplication(context, target))
@@ -159,7 +163,7 @@ namespace Amenone.NullObjectGenerator
             }
 
             var typePath = string.Join("+", names);
-            var fullName = target.ContainingNamespace.IsGlobalNamespace ? typePath : $"{target.ContainingNamespace.ToDisplayString()}.{typePath}";
+            var fullName = target.ContainingNamespace.IsGlobalNamespace ? typePath : $"{target.ContainingNamespace.ToDisplayString(UnescapedNamespaceFormat)}.{typePath}";
 
             // Hint names must be unique ignoring case, while 'IFoo' and 'Ifoo' are different types.
             return $"{fullName}.{GeneratedTypeSuffix}.{StableHash.Of(fullName)}.g.cs";

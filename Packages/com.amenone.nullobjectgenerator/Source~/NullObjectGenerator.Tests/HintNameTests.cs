@@ -93,6 +93,23 @@ namespace Game.Ui
         }
 
         [Fact]
+        public void Generate_NamespaceOfKeywords_ShouldUseUnescapedNamesInHintName()
+        {
+            const string source = @"
+using NullObjectGenerator;
+
+namespace @namespace.@event
+{
+    [InterfaceToNullObj]
+    public interface IFoo { void Run(); }
+}";
+            var result = GeneratorRunner.Run(source).AssertCompilesCleanly();
+
+            Assert.Contains("namespace.event.IFoo.AsNullObj.g.cs", result.HintNames);
+            Assert.Contains("namespace @namespace.@event", result.Source("namespace.event.IFoo.AsNullObj.g.cs"));
+        }
+
+        [Fact]
         public void Generate_AttributeOnSeveralPartialDeclarations_ShouldGenerateOnce()
         {
             const string source = @"

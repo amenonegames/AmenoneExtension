@@ -9,7 +9,7 @@ interface に属性を付けると、何もしない実装（Null Object）を�
 Package Manager の「Install package from git URL...」に次を入れる。
 
 ```
-https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.nullobjectgenerator#nullobjectgenerator/2.0.1
+https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.nullobjectgenerator#nullobjectgenerator/2.0.2
 ```
 
 入れるだけで、プロジェクトの全アセンブリ（asmdef で分けたアセンブリと、asmdef の無い Assembly-CSharp）でジェネレーターが動く。asmdef に参照を足す必要は無い。
@@ -158,6 +158,13 @@ static のメンバー（abstract でない物）、private のメンバー、se
 - 属性と `NullObjLog` は、各アセンブリに internal で生成する。そのため `InternalsVisibleTo` でつないだアセンブリでは、相手の internal の属性も見え、属性を使った所で警告 CS0436（型が衝突しているので、自分のアセンブリの方を使う）が出る。動きには影響しない。消したい時は、その所を `#pragma warning disable CS0436` で囲む。生成した属性のファイルの中では、この警告を止めてある。
 - この警告は、属性に `Microsoft.CodeAnalysis.EmbeddedAttribute` を付ければ消せる（Roslyn 4.3 と Unity 6000.7 で確かめた）。ただし Roslyn 4.3 には、その属性を安全に足す API（`AddEmbeddedAttributeDefinition`、4.14 以降）が無く、自分で定義することになる。このジェネレーターは全アセンブリで動くので、他のジェネレーターが同じ型を別の形で出すアセンブリがあると、そこでエラーになる。そのため警告の方を残している。
 
+## Roslyn 4.3 の不具合による制限
+
+ジェネレーターは `Microsoft.CodeAnalysis.CSharp` 4.3 でビルドしている。4.3 の不具合で、次の 2 つが起きる。どちらも `Source~` のテストで確かめた。
+
+- 属性を `using` の別名で付けると、1 つのファイルの 2 つ目以降の型が、診断なしで生成されない。`using N = NullObjectGenerator.InterfaceToNullObjAttribute;` として `[N]` を同じファイルの `IFoo` と `IBar` に付けると、`IFooAsNullObj` だけが生成される。`ForAttributeWithMetadataName` の不具合で、ジェネレーターの側では直していない。別名を使わずに `[InterfaceToNullObj]` と書けば起きない。Unity 6000.7.0b1 のコンパイラーでは起きず、両方が生成された。それより古い Unity 6 では確かめていない。
+- 増分の手順の記録（`GeneratorDriverOptions` の `trackIncrementalGeneratorSteps: true`）を有効にしたドライバーで、あるファイルの対象が増え（1 つから 2 つに増やした時に確かめた）、別のファイルにも対象があると、`InvalidOperationException`（`Unexpected value '(Cached, Added)'`）が出る。通常のコンパイルは記録を有効にしないので起きず、記録を有効にしたテストや調査の時だけ起きる。記録を切ったドライバーでは、同じ編集でも全部の型を生成する。`ForAttributeWithMetadataName` の後に型ごとの変換（`Select` / `Where`）を置くと起き、`Combine` を挟んでも起きた。避けるには型ごとの変換を無くすしかなく、1 つの型の編集や名前の重なりの変化で、他の型の出力も作り直すことになる。そのため避けていない。
+
 ## 元の版からの移り方
 
 1. 元の DLL（`NullObjectGeneratorForNewerThan2022.2.dll`）をプロジェクトから外す。`com.amenone.vcontainerextensions` 0.1.x に同梱されていたので、0.2.0 以降へ上げる。両方あると、属性が二重に定義されてエラーになる。
@@ -175,7 +182,7 @@ static のメンバー（abstract でない物）、private のメンバー、se
 
 確かめた事:
 
-- `Source~` のテスト（xUnit。生成結果を C# 9 でコンパイルしてエラー・警告が無い事、生成物を読み込んで呼んだ時の戻り値・ログ・例外、別アセンブリの interface、明示的な実装になる条件、見えない interface を外す事、診断、hintName、増分のキャッシュ。1 つの型の編集、空白・コメントだけの編集、名前が重なる型の追加・削除で、関係ない型の出力が作り直されない事）。
+- `Source~` のテスト（xUnit。生成結果を C# 9 でコンパイルしてエラー・警告が無い事、生成物を読み込んで呼んだ時の戻り値・ログ・例外、別アセンブリの interface、明示的な実装になる条件、見えない interface を外す事、診断、hintName（キーワードで書いた名前空間を含む）、増分のキャッシュ。1 つの型の編集、空白・コメントだけの編集、名前が重なる型の追加・削除で、関係ない型の出力が作り直されない事）。
 - Unity 6000.7.0b1 で、asmdef で分けた互いに参照の無い複数のアセンブリと Assembly-CSharp の全部でジェネレーターが動く事。生成物が属性を書いた型のアセンブリに入り、参照するアセンブリから使え、参照しないアセンブリからはコンパイルエラーになる事。interface と `[InheritsToNullObj]` のクラスが別アセンブリで、`UniTask` を返すメソッドを含む形。`InternalsVisibleTo` でつないだアセンブリで CS0436 が属性を使った所にだけ出る事。
 - Unity 2022.3.62f3 でも DLL を読み込み、警告やエラーを出さずに生成する事（対象外の版で、結果としてそうなっているだけ。今後も保つとは限らない）。
 

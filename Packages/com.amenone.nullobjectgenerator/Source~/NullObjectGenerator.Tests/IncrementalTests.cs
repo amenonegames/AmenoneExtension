@@ -71,6 +71,9 @@ namespace Sample
     }
 }";
 
+        private static readonly string FooWithSecondTarget =
+            FooSource.Replace("public interface IFoo", "public interface IQux { void Stop(); }\n\n    [InterfaceToNullObj]\n    public interface IFoo");
+
         [Fact]
         public void Rerun_EditingOneInterface_ShouldLeaveOtherTypesCached()
         {
@@ -130,6 +133,34 @@ namespace Sample
             Assert.DoesNotContain(second.GeneratedSources, source => source.HintName.Contains("IDup"));
         }
 
+        // Pins a Roslyn 4.3 step tracking bug that the README lists as a limitation; a newer Roslyn makes this fail.
+        [Fact]
+        public void Rerun_AddingSecondTargetToFileWithStepTracking_ShouldThrowInRoslyn43()
+        {
+            var exception = Assert.Throws<InvalidOperationException>(() =>
+                RunTwice(new[] { FooSource, BarSource }, new[] { FooWithSecondTarget, BarSource }));
+
+            Assert.Contains("(Cached, Added)", exception.Message);
+        }
+
+        [Fact]
+        public void Rerun_AddingSecondTargetToFileWithoutStepTracking_ShouldGenerateEveryTarget()
+        {
+            var (_, second) = RunTwice(new[] { FooSource, BarSource }, new[] { FooWithSecondTarget, BarSource }, trackSteps: false);
+
+            Assert.Null(second.Exception);
+            Assert.Equal(
+                new[]
+                {
+                    "NullObjectGenerator.Attributes.g.cs",
+                    "Sample.Baz.AsNullObj.g.cs",
+                    "Sample.IBar.AsNullObj.g.cs",
+                    "Sample.IFoo.AsNullObj.g.cs",
+                    "Sample.IQux.AsNullObj.g.cs",
+                },
+                second.GeneratedSources.Select(source => GeneratorResult.WithoutHash(source.HintName)).OrderBy(name => name, StringComparer.Ordinal).ToArray());
+        }
+
         private static void AssertEverythingReused(GeneratorRunResult result)
         {
             AssertReused(TargetReason(result, NullObjectSourceGenerator.InterfaceTargetsStep, "IFooAsNullObj"));
@@ -142,14 +173,14 @@ namespace Sample
         private static (GeneratorRunResult First, GeneratorRunResult Second) RunTwice(string editedFoo, string editedBar, string editedUnrelated) =>
             RunTwice(new[] { FooSource, BarSource, UnrelatedSource }, new[] { editedFoo, editedBar, editedUnrelated });
 
-        private static (GeneratorRunResult First, GeneratorRunResult Second) RunTwice(string[] before, string[] after)
+        private static (GeneratorRunResult First, GeneratorRunResult Second) RunTwice(string[] before, string[] after, bool trackSteps = true)
         {
             var compilation = GeneratorRunner.CreateCompilation(
                 before,
                 GeneratorRunner.DefaultAssemblyName,
                 new[] { LibraryStub.UnityEngine.Reference },
                 GeneratorRunner.ParseOptions);
-            GeneratorDriver driver = GeneratorRunner.CreateDriver(GeneratorRunner.ParseOptions);
+            GeneratorDriver driver = GeneratorRunner.CreateDriver(GeneratorRunner.ParseOptions, trackSteps);
             driver = driver.RunGenerators(compilation);
             var first = driver.GetRunResult().Results.Single();
 
