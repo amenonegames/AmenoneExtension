@@ -87,3 +87,7 @@
 - 上げ方: `Packages/manifest.json` に `com.amenone.nullobjectgenerator` と `com.amenone.autocomponentproperty` を足し、`Assets/` の下の `Amenonegames.AutoComponentProperty.dll` と `.meta` を消す。`com.amenone.vcontainerextensions` は、ゲームのコードが使っていなければ外してよい。使っているなら 0.2.0 以降に上げる（0.2.0 より前は古いジェネレーターの DLL を同梱していて、`com.amenone.nullobjectgenerator` と一緒に入れると、属性が二重に定義されて `error CS0101` などでコンパイルが止まる）。手順は README の「7. 旧版からの上げ方」の「2.1.x から 2.2.0 へ」
 - 依存の差し替えでコードの動きは変わらない。生成される `ITextFeedButtonActivatableAsNullObj` と `ITextFastForwardButtonActivatableAsNullObj` の名前と名前空間（`ViewAbstract`）も 2.1.1 と同じ
 - コンパイル警告（CS8632、CS4014、YS1011）を消した。動きは変わらない
+
+## [2.2.1] - 2026-11-30
+### Changes
+- README の `com.amenone.nullobjectgenerator` の固定先を、タグ `nullobjectgenerator/2.0.1` から `nullobjectgenerator/2.0.2` に変えた。2.0.2 は、名前空間を C# のキーワードで書いた型（`namespace @event` など）に `[InterfaceToNullObj]` を付けると、ジェネレーター全体が止まる不具合（CS8785）を直した版。ライブラリのコードは 2.2.0 と同じで、ライブラリ自体は 2.0.1 でも動く。2.2.0 を入れたプロジェクトは、manifest の行のタグを書き換えるだけでよい
