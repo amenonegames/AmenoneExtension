@@ -1,6 +1,6 @@
 # Amenone Dialogue System
 
-版: 2.1.1（`package-version.txt`）。変更の記録は `CHANGELOG.md`。
+版: 2.2.0（`package-version.txt`）。変更の記録は `CHANGELOG.md`。
 
 ## 1. これは何か
 
@@ -36,22 +36,29 @@
 - 既にあるファイルは、今の場所のまま中身が新しい版に置き換わる
 - 既にあるフォルダの中に増えたファイルも、親のフォルダの GUID をたどって今の場所（例: `Assets/Scripts/Root/Container/DialogueMessagingExtensions.cs`）に置かれる
 - 根のフォルダの直下に増えた物（2.0.0 では `README.md`、`CHANGELOG.md`、`package-version.txt`、旧版に無ければ `Tests/`）は、旧版の根のフォルダ（例: `Assets/Scripts`）には入らず、`Assets/AmenoneDialogue/` という別の木に置かれる。ログに `GUID [b5dc9995de9d4339b194f0ae42ae4a8d] for asset 'Assets/AmenoneDialogue' conflicts with: 'Assets/Scripts' (current owner) Assigning a new guid.` と出て、`Assets/AmenoneDialogue` のフォルダには新しい GUID が振られる。旧版を先に `Assets/AmenoneDialogue` へ移しておけば起きない（「7. 旧版からの上げ方」）
-- パッケージに無いファイルは消されずに残る（2.0.0 で、旧版からファイル単位で消えた物はソースジェネレータの DLL だけ。これも残る）
+- パッケージに無いファイルは消されずに残る（2.0.0 で、旧版からファイル単位で消えた物はソースジェネレータの DLL だけ。これも残る。2.2.0 では、残った AutoComponentProperty の DLL を手で消す。「7. 旧版からの上げ方」）
 
 上げる時の手順は「7. 旧版からの上げ方」。
 
 ## 3. 依存の一覧
 
+### Unity の版
+
+このライブラリは Unity 6000.7.0b1 で確かめている（「10. 確かめた構成」）。2.2.0 からは `com.amenone.nullobjectgenerator` と `com.amenone.autocomponentproperty` が要り、どちらも対象が Unity 6 以降なので、2.2.0 の対象も Unity 6 以降になる。
+
+Unity 2022.3 のプロジェクトは 2.1.1 に留まる。2.1.1 は、ジェネレーターの DLL を同梱していた古い `com.amenone.vcontainerextensions`（コミット `1ec3f55`）と組み合わせ、AutoComponentProperty は元の DLL（`Amenonegames.AutoComponentProperty.dll`）を `Assets/` の下に置く。組み合わせ方は 2.1.1 の README のとおり。どちらの版も Unity 2022.3 では確かめていない。
+
 ### `Packages/manifest.json` に足す物
 
-git の依存はコミットの hash で固定した例（「10. 確かめた構成」の組み合わせ）。
+「10. 確かめた構成」の組み合わせ。git の依存は、`com.amenone.nullobjectgenerator` をタグ `nullobjectgenerator/2.0.1` で、`com.amenone.autocomponentproperty` をタグ `autocomponentproperty/2.0.0` で、ほかをコミットの hash で固定している。VContainer（OpenUPM）と Unity のパッケージ（`com.unity.*`）は版の番号で書いている。
 
 ```json
 {
   "dependencies": {
     "com.amenone.csharpextension": "https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.csharpextension#d966d0e7d47e55fa76565cafe784643a3bb5b8c1",
     "com.amenone.unityextension": "https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.unityextension#1ec3f5553fb72cab03f758bef9a89070fd8e44be",
-    "com.amenone.vcontainerextensions": "https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.vcontainerextensions#1ec3f5553fb72cab03f758bef9a89070fd8e44be",
+    "com.amenone.nullobjectgenerator": "https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.nullobjectgenerator#nullobjectgenerator/2.0.1",
+    "com.amenone.autocomponentproperty": "https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.autocomponentproperty#autocomponentproperty/2.0.0",
     "com.amenone.litmotiontext": "https://github.com/amenonegames/LitMotionText.git?path=/Assets/LitMotionText#c32ed88afbdc961b5ed1232a6b5020b8cbe2e092",
     "com.annulusgames.lit-motion": "https://github.com/annulusgames/LitMotion.git?path=src/LitMotion/Assets/LitMotion#422eb124051c81a9bc3f422ebf190703c5053514",
     "com.annulusgames.u-pools": "https://github.com/AnnulusGames/uPools.git?path=/Assets/uPools#e11ce9c12c65c12f3bc35ae2ef7cacde6826e503",
@@ -77,6 +84,9 @@ git の依存はコミットの hash で固定した例（「10. 確かめた構
 ```
 
 - `com.amenone.csharpextension` は 0.1.5 以上が要る（`SerializableDictionary<TKey, TValue>` を使う）。上の例の hash は 0.1.5 を含むコミット。行に hash を書かない形で入れているプロジェクトでは、版は `Packages/packages-lock.json` の hash で固定される。lock の hash が 0.1.5 より古いと新しい型が無く、`TextVisualizePrefabIndex` などがコンパイルエラーになるので、Package Manager の Update を押すか、lock の `com.amenone.csharpextension` の塊を消して開き直し、パッケージを新しくする
+- `com.amenone.nullobjectgenerator` は、`IContinueActivatable` の `[InterfaceToNullObj]` が使う（「ソースジェネレータ」）
+- `com.amenone.autocomponentproperty` は、`LineView` と `OptionViewBase` の `[CompoProp]` が使う（「ソースジェネレータ」）。元の DLL（`Amenonegames.AutoComponentProperty.dll`）を `Assets/` の下に置いていれば、`.meta` ごと消す。両方あるとコンパイルが止まる
+- `com.amenone.vcontainerextensions` は 2.2.0 から要らない。プロジェクトが自分で使い続ける時は 0.2.0 以降にする。0.2.0 より前は古いジェネレーターの DLL（`NullObjectGeneratorForNewerThan2022.2.dll`）を同梱している。2.1.1 までの README が固定していたコミット `1ec3f55`（0.1.4）を `com.amenone.nullobjectgenerator` と一緒に入れると、属性が二重に定義され、`amenone.VcontainerExtensions` のコンパイルが `error CS0101`（`The namespace 'NullObjectGenerator' already contains a definition for 'InterfaceToNullObjAttribute'`）などで止まった。0.2.0 と一緒に入れた時は `error CS` 0 だった（「10. 確かめた構成」）
 - VContainer は OpenUPM から入れるので、`scopedRegistries` の項目も要る（既にあれば `scopes` に `jp.hadashikick.vcontainer` を足す）
 - `com.unity.addressables` はライブラリが直接参照するが、`com.unity.localization` が連れてくるので、manifest に書かなくてよい
 - `com.unity.test-framework` は、ライブラリの EditMode テストを回す時だけ要る
@@ -92,8 +102,9 @@ AutoConstructor は 1.0.4 には無く、2.0.0 で要る（`DialogueVariableWrit
 
 ### ソースジェネレータ
 
-- `Amenonegames.AutoComponentProperty.dll`（`[CompoProp]`。`LineView` と `OptionViewBase` が使う）: `RoslynAnalyzer` のラベルを付けた `.meta` ごと `Assets/` の下に置く。このパッケージには入れていない。公開の取得元は未確認
-- NullObjectGenerator（`IContinueActivatable` の `[InterfaceToNullObj]`）: `com.amenone.vcontainerextensions` に同梱の `Scripts/DLL/NullObjectGeneratorForNewerThan2022.2.dll` が受ける。追加の作業は要らない
+- AutoComponentProperty（`[CompoProp]`。`LineView` と `OptionViewBase` が使う）: `com.amenone.autocomponentproperty` が受ける（manifest に足す物）。対象は Unity 6 以降。入れるだけで全アセンブリで動き、asmdef の参照は要らない。属性・`GetFrom`・名前空間 `AutoComponentProperty` は元の DLL と同じで、生成されるプロパティ（`LineView` の `TextComponent`、`OptionViewBase` の `OptionText`）の名前も変わらない。使い方と元の版との違いは、パッケージの README（`Packages/com.amenone.autocomponentproperty/README.md`）
+  - 2.1.1 までのように元の DLL（`Amenonegames.AutoComponentProperty.dll`）を `Assets/` の下に置いたまま入れると、属性が二重に定義され、`AutoComponentProperty.Attributes.g.cs` の `error CS0101`（`'CompoPropAttribute'` / `'GetFrom'`）、`CS0111`、`CS0579` でコンパイルが止まる。`[CompoProp]` を使っていない Unity のパッケージのアセンブリでも止まる。元の DLL は `.meta` ごと消す
+- NullObjectGenerator（`IContinueActivatable` の `[InterfaceToNullObj]`）: `com.amenone.nullobjectgenerator` が受ける（manifest に足す物）。対象は Unity 6 以降。入れるだけで全アセンブリで動き、asmdef の参照は要らない。`ITextFeedButtonActivatableAsNullObj` と `ITextFastForwardButtonActivatableAsNullObj` が `amenone.dialogue.view.abstract` の中に生成される（ライブラリの中では使っていない）
 
 ### 自分で用意する物（同梱していない）
 
@@ -327,6 +338,8 @@ public sealed class AutoTextFeeder
 
 旧版（gon のリポジトリで公開していた 1.0.4 と、それより後の公開していない版）は、根のフォルダと各ファイルの GUID が 2.0.0 と同じなので、上書きで入る。ただし旧版を `Assets/AmenoneDialogue/` 以外（`Assets/Scripts/` など）に置いていると、根の直下に増えた物が別の木に置かれる（「2. 入れ方」）。実際のプロジェクトは版がはっきり分かれているとは限らないので、版で分けずに、次のうち自分のプロジェクトに当てはまる物だけを行う。
 
+2.1.x から 2.2.0 へ上げる時は、末尾の「2.1.x から 2.2.0 へ」を行う。旧版から 2.2.0 へ上げる時は、次の手順に加えて、それも行う。
+
 ### 1. 入れる前に
 
 - [ ] **旧版を置いているフォルダ**: `Assets/AmenoneDialogue/` 以外に置いていて、そのフォルダにライブラリだけが入っているなら、Unity を閉じた状態で、フォルダを `.meta` ごと `Assets/AmenoneDialogue` に名前を変えて移す（例: `Assets/Scripts` → `Assets/AmenoneDialogue`、`Assets/Scripts.meta` → `Assets/AmenoneDialogue.meta`）。GUID は同じなので参照は切れない。フォルダを動かしたくない時は、入れた後に「3. 入れた後に」の手順で片付ける
@@ -350,7 +363,7 @@ public sealed class AutoTextFeeder
   - ゲームに MessagePipe の親のスコープがあれば、そこに `RegisterDialogueMessageBrokers(options)` を足す（「5. MessagePipe の登録」）
 - [ ] **ゲームの asmdef**: VitalRouter の参照を外し、`MessagePipe`（購読・発行する所）と `MessagePipe.VContainer`（登録する所）を足す。Root の asmdef の名前が `amenone.gon.rootcontainer` から `amenone.dialogue.root` に変わったので、名前で参照していた所は替える（GUID は同じ。ライブラリの asmdef 同士は GUID で参照しているので直さなくてよい）
 - [ ] **VitalRouter を外す（任意）**: ゲームのコードが VitalRouter を使っていなければ、`jp.hadashikick.vitalrouter.unity`（git パッケージ）と NuGet の `VitalRouter`（`packages.config` の行と `Assets/Packages/VitalRouter.<版>`）を外せる。2.0.0 のライブラリは VitalRouter を参照していない。`VitalRouter.R3` など VitalRouter に依る物を入れていれば一緒に外す。外した後に `Packages/packages-lock.json` を消して開き直すと、lock に残らない
-- [ ] **ライブラリのフォルダの中のソースジェネレータの DLL**: 旧版は `UnitGenerator.dll` と `Amenonegames.AutoComponentProperty.dll` をライブラリのフォルダの中に置いていた事がある。パッケージはどちらも入れないので、入れた後も残る。AutoComponentProperty はそのまま使える（ほかの場所にも置いていれば 1 か所にまとめる。2 つ置いた時の挙動は未確認）。UnitGenerator は 2.0.0 が使わないので消してよい
+- [ ] **ライブラリのフォルダの中のソースジェネレータの DLL**: 旧版は `UnitGenerator.dll` と `Amenonegames.AutoComponentProperty.dll` をライブラリのフォルダの中に置いていた事がある。パッケージはどちらも入れないので、入れた後も残る。2.2.0 では、どちらも `.meta` ごと消す。AutoComponentProperty は `com.amenone.autocomponentproperty` が受け、元の DLL が残っているとコンパイルが止まる（「2.1.x から 2.2.0 へ」）。ほかの場所にも置いていれば、それも消す。UnitGenerator は 2.0.0 から使わない
 - [ ] **作成メニュー**: `ScriptableObject` の作成メニューは「Amenone Dialogue/Create Option Dictionary」と「Amenone Dialogue/TextVisualizeTagPrefabIndex」。旧版で「gon/…」の場所にあった物はここに移った。作成済みのアセットはそのまま使える
 - [ ] **SerializableDictionary Pro（Asset Store）**: 2.0.0 のライブラリは参照しないので、ほかに使っていなければ、辞書のアセットを書き換えた後に外せる。使い続けて、同じファイルで `Amenone.CSharpExtension` とそのアセットの名前空間の両方を `using` する場合、同じ名前の型を持っていると型名が衝突し得るので、どちらかを完全修飾する（例: `Amenone.CSharpExtension.SerializableDictionary<TKey, TValue>`）
 
@@ -389,6 +402,16 @@ public sealed class AutoTextFeeder
 
 組が 1 つも無い辞書（`m_keys: ` と `m_values: []`）は `pairs: []` にする。`OptionDictionaryAsset`（`optionDictionary`、キーは文字列）も同じく `pairs` の `key` に文字列を書く。SerializableDictionary Pro が文字列のキーをどう保存していたかは未確認（その形のアセットを見ていない）
 
+### 2.1.x から 2.2.0 へ
+
+2.2.0 で変わったのは、依存と、Yarn の命令 `set_active` と `destroy` を外した事。ほかのコードの動きは変えていない。
+
+- [ ] **NullObject のジェネレーター**: `Packages/manifest.json` に `com.amenone.nullobjectgenerator` を足す（「3. 依存の一覧」の行）。対象は Unity 6 以降。無いと `IContinueActivatable.cs` の `using NullObjectGenerator;` と `[InterfaceToNullObj]` がコンパイルエラーになる
+- [ ] **AutoComponentProperty**: `Assets/` の下に置いた元の DLL（`Amenonegames.AutoComponentProperty.dll`）とその `.meta` を消し、`Packages/manifest.json` に `com.amenone.autocomponentproperty` を足す（「3. 依存の一覧」の行）。対象は Unity 6 以降。両方あると、属性が二重に定義されてコンパイルが止まる（「3. 依存の一覧」の「ソースジェネレータ」）。`[CompoProp]` の書き方は変わらないので、ゲームのコードは書き換えなくてよい。ただしフィールドの名前からプロパティの名前を作る規則などが元の版と一部違う（`_Foo` が `Oo` でなく `Foo` になる、元の版が通していた形の一部がエラーになる）ので、ゲームのコードでも `[CompoProp]` を使っていれば、パッケージの README の「元の版からの移り方」を見る
+- [ ] **`com.amenone.vcontainerextensions`**: ライブラリは 2.2.0 から参照しない。ゲームのコードが使っていなければ、manifest から外してよい。使っているなら 0.2.0 以降に上げる（0.2.0 より前と `com.amenone.nullobjectgenerator` を一緒に入れると、属性が二重に定義されてコンパイルが止まる。「3. 依存の一覧」）
+- [ ] **Yarn の命令 `set_active` と `destroy`**: 2.2.0 で外した。台本で使っているなら、ゲームの側で同じ名前の命令を登録する（「6. ゲーム側からの拡張点」の「命令の登録」）。引数の型を `GameObject` にすると、台本に書いた名前で `GameObject.Find` した物が渡る
+- [ ] `.unitypackage` を上書きで入れる。`amenone.dialogue.view.abstract` の asmdef から `com.amenone.vcontainerextensions` の参照が外れる
+
 ## 8. 既知の制限と未確認の事
 
 - IL2CPP ビルドで MessagePipe のブローカーが生成できるか（AOT）は未確認
@@ -405,10 +428,11 @@ public sealed class AutoTextFeeder
 - `DialogueHolder.Start` はノードを決めてから `StartDialogue` を発行し、自分では `Continue` を呼ばない。最初の行へ進めるのは、`StartDialogue` を受けて `VMRunning` に入った状態機械（`VMRunningHandler`）。Presenter の状態機械を組まずに Logic だけで `Start` を呼んでも台本は進まないので、その時は `IDialogueContinuable.Continue()` を自分で呼ぶ
 - 選択肢を出している間（`WaitingForOptionSelection`）は命令が走らない
 - 2 つの対話を同時に走らせる形は未確認
+- Unity 2022.3 での動作は、2.2.0 も 2.1.1 も確かめていない
 - 「3. 依存の一覧」の版より前の Unity・VContainer・MessagePipe での動作は未確認
 - Yarn Spinner for Unity のソースジェネレータは、属性を型の名前（`YarnCommandAttribute`）で拾うので、このライブラリの `[YarnCommand]` の命令も、アセンブリごとの言語サーバー用の命令の一覧（`ProjectSettings/Packages/dev.yarnspinner/<アセンブリ名>-generated.ysls.json`）に載る。実行には効かない
   - インスタンスのメソッドは、一覧の引数の先頭に Yarn の流儀の `target`（命令を受ける GameObject の名前）が足される。このライブラリの命令は `target` を取らないので、一覧の引数は台本の書き方と合わない（`log` など）
-  - Yarn の型でない引数（`CancellationToken`、`GameObject` など）を持つ命令は `containsErrors: true` になる。ライブラリの `set_active` と `destroy`（引数が `GameObject`）はそうなる。token を受ける命令の書き方は「6. ゲーム側からの拡張点」の「命令の登録」
+  - Yarn の型でない引数（`CancellationToken`、`GameObject` など）を持つ命令は `containsErrors: true` になる。token を受ける命令の書き方は「6. ゲーム側からの拡張点」の「命令の登録」
   - ライブラリのテストのアセンブリ（`amenone.dialogue.logic.tests`）は `[YarnCommand]` の付いたメソッドの走査を確かめるので、`Tests/` を入れると `amenone.dialogue.logic.tests-generated.ysls.json` も作られる。コミットしても無視してもよい。作らせたくない時は `Tests/` を入れないか、`ProjectSettings/Packages/dev.yarnspinner/YarnSpinnerProjectSettings.json` の `generateYSLSFile` を `false` にする（ゲームの命令の一覧も作られなくなる）
 
 ## 9. 開発のしかた
@@ -419,7 +443,7 @@ public sealed class AutoTextFeeder
 - `.unitypackage` の作り方（Python 3.10 以上の標準ライブラリだけ。Unity は要らない）:
 
   ```sh
-  python Tools/build_unitypackage.py --source UnityPackageSources/AmenoneDialogue --root Assets/AmenoneDialogue --output Build/AmenoneDialogue-2.1.1.unitypackage
+  python Tools/build_unitypackage.py --source UnityPackageSources/AmenoneDialogue --root Assets/AmenoneDialogue --output Build/AmenoneDialogue-2.2.0.unitypackage
   ```
 
   - `.meta` の無いファイル、対応するファイルの無い `.meta`、GUID の重複があると、エラーで止まる
@@ -443,9 +467,9 @@ public sealed class AutoTextFeeder
 
 ## 10. 確かめた構成
 
-2.0.0 で、次の組み合わせで確かめた（Play モードの確かめ以外はバッチモード）。2.0.1 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 43 件（Logic 11、通知 30、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.0.1 で足した 8 件のうち 4 件は、2.0.0 の `DialogueStateQueue` では落ちる。2.0.2 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 93 件（Logic 29、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.0.2 で足した `DialogueStateHandlerCancellationTest` の 3 件は、2.0.1 の `DialogueStateHandlerBase` では落ちる。`DialogueStateQueue` の「順番が来た時に token がキャンセル済みなら実行しない」確かめと、`CommandDispatcher` の「命令の後に token を確かめる」行を外した写しでは、Logic と通知のテスト 91 件のうち 8 件が落ちる。2.0.2 の `.unitypackage` を、依存だけを入れたプロジェクトに `-importPackage` で入れ、全ファイルが `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、`error CS` 0 で、同じ 93 件と 11 件が全件通る事も確かめた。2.1.0 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.1.0 で足した `DialogueHolderTest` の 3 件のうち、VM が例外を出す時の 2 件は、`DialogueHolder.Continue` の `try`/`catch` を外した写しでは落ちる。2.1.1 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。コンパイルの後の `ProjectSettings/Packages/dev.yarnspinner/amenone.dialogue.logic-generated.ysls.json` は、2.1.0 では `wait`（`containsErrors: true`）・`log`・`set_active`・`destroy` を載せ、2.1.1 では `wait` を載せない（`log`・`set_active`・`destroy` は同じ）。`amenone.dialogue.logic.tests-generated.ysls.json` は、2.1.0 と同じく 2.1.1 でも作られる。
+2.0.0 で、次の組み合わせで確かめた（Play モードの確かめ以外はバッチモード）。2.0.1 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 43 件（Logic 11、通知 30、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.0.1 で足した 8 件のうち 4 件は、2.0.0 の `DialogueStateQueue` では落ちる。2.0.2 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 93 件（Logic 29、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.0.2 で足した `DialogueStateHandlerCancellationTest` の 3 件は、2.0.1 の `DialogueStateHandlerBase` では落ちる。`DialogueStateQueue` の「順番が来た時に token がキャンセル済みなら実行しない」確かめと、`CommandDispatcher` の「命令の後に token を確かめる」行を外した写しでは、Logic と通知のテスト 91 件のうち 8 件が落ちる。2.0.2 の `.unitypackage` を、依存だけを入れたプロジェクトに `-importPackage` で入れ、全ファイルが `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、`error CS` 0 で、同じ 93 件と 11 件が全件通る事も確かめた。2.1.0 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.1.0 で足した `DialogueHolderTest` の 3 件のうち、VM が例外を出す時の 2 件は、`DialogueHolder.Continue` の `try`/`catch` を外した写しでは落ちる。2.1.1 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。コンパイルの後の `ProjectSettings/Packages/dev.yarnspinner/amenone.dialogue.logic-generated.ysls.json` は、2.1.0 では `wait`（`containsErrors: true`）・`log`・`set_active`・`destroy` を載せ、2.1.1 では `wait` を載せない（`log`・`set_active`・`destroy` は同じ）。`amenone.dialogue.logic.tests-generated.ysls.json` は、2.1.0 と同じく 2.1.1 でも作られる。2.2.0 は、`com.amenone.vcontainerextensions` を外し、`com.amenone.nullobjectgenerator` 2.0.1（git の URL、タグ `nullobjectgenerator/2.0.1`）と `com.amenone.autocomponentproperty` 2.0.0 を入れ、元の AutoComponentProperty の DLL を置かない組み合わせで確かめた。依存だけを入れたプロジェクトに `.unitypackage` を `-importPackage` で入れ、全ファイルが `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、コンパイルの `error CS` 0、パスに `AmenoneDialogue` を含む警告 0 で、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通った。2.1.1 で出ていたコンパイルの警告（CS8632 3 件、CS4014 2 件、YS1011 7 件）は 0 件になった。元の DLL で出ていた `warning CS0436`（`CompoPropAttribute.cs` の中の `GetFrom` が、`YarnSpinner.Unity` の同じ名前の型とぶつかる。3 件）も 0 件になった。元の DLL を `Assets/` に置いたまま `com.amenone.autocomponentproperty` を足すと、`AutoComponentProperty.Attributes.g.cs` の `error CS0101`（`'CompoPropAttribute'` / `'GetFrom'` の二重定義）、`error CS0111`、`error CS0579` でコンパイルが止まった。`[CompoProp]` を使っていない Unity のパッケージのアセンブリでも止まった。コンパイルの後の `amenone.dialogue.logic-generated.ysls.json` に載る命令は `log` だけになった（2.1.1 は `log`・`set_active`・`destroy`）。次の確かめは、`com.amenone.autocomponentproperty` を入れる前の組み合わせ（`com.amenone.nullobjectgenerator` 2.0.1 を入れ、元の AutoComponentProperty の DLL を `Assets/` に置いた状態）で行った。`ITextFeedButtonActivatableAsNullObj` と `ITextFastForwardButtonActivatableAsNullObj` が `amenone.dialogue.view.abstract` の中に生成され、両方を `new` する確認用のスクリプトを置いた `Assembly-CSharp` もコンパイルが通った。`com.amenone.nullobjectgenerator` を入れずに取り込むと、`IContinueActivatable.cs` だけが `error CS0246` になった。上書きで入れる形も確かめた。2.1.1 を `com.amenone.vcontainerextensions`（コミット `1ec3f55`）と入れたプロジェクト（`error CS` 0。2.1.1 でも両方の `*AsNullObj` が `ViewAbstract` の名前空間に生成され、同じ確認用のスクリプトが通った）で、manifest から `com.amenone.vcontainerextensions` を外して `com.amenone.nullobjectgenerator` を足し、2.2.0 を `-importPackage` で入れた。`amenone.dialogue.view.abstract` の asmdef から参照が外れ、全ファイルが 2.2.0 の物と同じになり、`error CS` 0 で、同じ 96 件と 11 件が全件通った。`com.amenone.vcontainerextensions` のコミット `1ec3f55`（0.1.4）と `com.amenone.nullobjectgenerator` 2.0.1 を一緒に入れると、`amenone.VcontainerExtensions` のコンパイルが、古い DLL の生成物（`NullObjAttribute.cs`）の `error CS0101`（`The namespace 'NullObjectGenerator' already contains a definition for 'InterfaceToNullObjAttribute'` など 3 種）、`error CS0111`（2 種）、`error CS0579`（`Duplicate 'AttributeUsage' attribute`）で止まった。`vcontainerextensions/0.2.0` と一緒に入れた時は `error CS` 0 だった。
 
-- Unity 6000.7.0b1、VContainer 1.19.0、MessagePipe / MessagePipe.VContainer（コミット 3adc01d）、Yarn Spinner 3.2.8、com.unity.localization 2.0.0、com.unity.inputsystem 6.7.0、com.unity.ugui 2.7.0、com.unity.test-framework 1.9.0、AutoConstructor 5.6.0、FastEnum 1.8.0（NuGetForUnity は入れず、展開済みの `Assets/Packages/` を置いた）、com.amenone.csharpextension 0.1.5
+- Unity 6000.7.0b1、VContainer 1.19.0、MessagePipe / MessagePipe.VContainer（コミット 3adc01d）、Yarn Spinner 3.2.8、com.unity.localization 2.0.0、com.unity.inputsystem 6.7.0、com.unity.ugui 2.7.0、com.unity.test-framework 1.9.0、AutoConstructor 5.6.0、FastEnum 1.8.0（NuGetForUnity は入れず、展開済みの `Assets/Packages/` を置いた）、com.amenone.csharpextension 0.1.5、com.amenone.nullobjectgenerator 2.0.1（2.2.0 から）、com.amenone.autocomponentproperty 2.0.0（2.2.0 から。2.1.1 までと、2.2.0 の確かめのうち入れる前の組み合わせと書いた物は、元の DLL `Amenonegames.AutoComponentProperty.dll` を `Assets/` に置いた）
 - Scripting Define Symbols は `FORCE_YARNLOCALIZATION`
 - 新規に入れる形: 依存だけを入れたプロジェクトに `-importPackage` で入れ、全ファイルが `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開された。コンパイルの `error CS` 0、EditMode テスト 35 件（Logic 11、通知 22、View 2）と csharpextension のテスト 11 件が全件通った
 - 上書きで入れる形: 1.0.4 より後の未公開の版（VitalRouter 版、`Tests/` を持たない物）を `Assets/Scripts/` に置き、コンパイルが通る状態から入れた

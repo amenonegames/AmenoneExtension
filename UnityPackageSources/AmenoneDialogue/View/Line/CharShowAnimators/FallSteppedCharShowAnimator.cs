@@ -99,7 +99,7 @@ namespace View.Line
             foreach (var lineImage in _fallLines)
             {
                 var initialCol = lineImage.color;
-                LMotion.Create(initialCol, Color.clear, 0.2f)
+                _ = LMotion.Create(initialCol, Color.clear, 0.2f)
                     .WithOnComplete(() =>
                         {
                             SharedGameObjectPool.Return(lineImage.gameObject);

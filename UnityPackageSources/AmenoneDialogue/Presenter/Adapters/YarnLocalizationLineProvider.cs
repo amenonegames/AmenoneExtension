@@ -33,7 +33,7 @@ namespace Presenter.Adapters
                     lineId = shadowLineSource;
                 }
             }
-            string? text = GetLocalizedString(lineId);
+            string text = GetLocalizedString(lineId);
             if (text == null)
             {
                 // No line available.
@@ -63,11 +63,11 @@ namespace Presenter.Adapters
             return line;
         }
 
-        private string? GetLocalizedString(string sourceLineID)
+        private string GetLocalizedString(string sourceLineID)
         {
 
             var baseLoc = GetLocalization(_textLocaleCode);
-            string? text = baseLoc.GetLocalizedString(sourceLineID);
+            string text = baseLoc.GetLocalizedString(sourceLineID);
 
             if (text != null)
             {

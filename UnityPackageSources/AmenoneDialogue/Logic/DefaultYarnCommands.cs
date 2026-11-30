@@ -23,17 +23,5 @@ namespace Logic
         {
             Debug.Log($"[Yarn Command] {message}");
         }
-
-        [YarnCommand("set_active")]
-        public void SetActive(GameObject target, bool active)
-        {
-            target.SetActive(active);
-        }
-
-        [YarnCommand("destroy")]
-        public void DestroyObject(GameObject target)
-        {
-            Object.Destroy(target);
-        }
     }
 }

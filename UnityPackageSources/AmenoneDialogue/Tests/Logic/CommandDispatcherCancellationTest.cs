@@ -248,6 +248,8 @@ namespace Logic.Tests
             public string ReceivedName { get; private set; }
             public float ReceivedSeconds { get; private set; }
 
+            // CancellationToken を受け取る [YarnCommand] を CommandDispatcher が扱える事を確かめるテストなので、Yarn Spinner の解析器の警告を承知で書いている
+#pragma warning disable YS1011
             [YarnCommand("token_only")]
             public void TokenOnly(CancellationToken token) => Receive(token);
 
@@ -279,6 +281,7 @@ namespace Logic.Tests
                 Receive(token);
                 return UniTask.Never(token);
             }
+#pragma warning restore YS1011
 
             private void Receive(CancellationToken token)
             {

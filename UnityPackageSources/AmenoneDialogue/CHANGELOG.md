@@ -75,3 +75,15 @@
 - `<<wait>>` を `[YarnCommand]` でなく `RegisterCommandHandler` で登録するようにした（`DefaultYarnCommands.RegisterTo`）。Yarn Spinner for Unity のソースジェネレータは、名前が `YarnCommandAttribute` の属性を付けたメソッドから言語サーバー用の命令の一覧（`ProjectSettings/Packages/dev.yarnspinner/<アセンブリ名>-generated.ysls.json`）を作り、2.0.2 で `Wait` に足した `CancellationToken` の引数を Yarn の型でないと見て、`wait` を `containsErrors: true` にしていた（コンパイルの警告 `YS1011`）。`amenone.dialogue.logic` の一覧には `wait` が載らなくなる。台本の書き方（`<<wait 1>>`）と、token のキャンセルで止まる動きは変わらない
 - 互換性の注意: `DefaultYarnCommands.Wait` の署名は変わらないが、属性が外れたので、`RegisterCommandsFromInstance(new DefaultYarnCommands())` では `wait` が登録されなくなった。自分でそう登録している場合は `new DefaultYarnCommands().RegisterTo(dispatcher)` に替える。`LogicContainerBuilder` に作らせている場合は直しは要らない
 - README の「6. ゲーム側からの拡張点」に、token を受ける命令で一覧をきれいに保つ書き方を、「8. 既知の制限と未確認の事」に、一覧が作られる仕組みと、テストのアセンブリの一覧（`amenone.dialogue.logic.tests-generated.ysls.json`）が作られる事を書いた
+
+
+## [2.2.0] - 2026-11-30
+### Changes
+- `amenone.dialogue.view.abstract` の asmdef から `com.amenone.vcontainerextensions` の参照を外した。ライブラリは `com.amenone.vcontainerextensions` の型を使っていなかった
+- 互換性の無い変更: `com.amenone.nullobjectgenerator` が要る。対象は Unity 6 以降。Unity 2022.3 のプロジェクトは 2.1.1 に留まる
+- 互換性の無い変更: `com.amenone.autocomponentproperty`（タグ `autocomponentproperty/2.0.0`。対象は Unity 6 以降）が要る。`LineView` と `OptionViewBase` の `[CompoProp]` はこれが受ける。`Assets/` に置いていた `Amenonegames.AutoComponentProperty.dll` は `.meta` ごと消す。両方あると、属性が二重に定義されて `error CS0101` などでコンパイルが止まる（`[CompoProp]` を使っていないアセンブリでも止まる）。ライブラリのコードと、生成されるプロパティの名前は変わらない
+- 互換性の無い変更: Yarn の命令 `set_active` と `destroy`（`DefaultYarnCommands`）を外した。台本で使っている場合は、ゲームの側で同じ命令を登録する（README の「6. ゲーム側からの拡張点」の「命令の登録」）。上書きで上げた場合、`DefaultYarnCommands.cs` は置き換わるので消し残しは無い
+- 依存の変更: `com.amenone.vcontainerextensions` は要らなくなった。`IContinueActivatable` の `[InterfaceToNullObj]` は、新しく要る `com.amenone.nullobjectgenerator`（タグ `nullobjectgenerator/2.0.1`。対象は Unity 6 以降。入れるだけで全アセンブリで動き、asmdef の参照は要らない）が受ける。今までは `com.amenone.vcontainerextensions` に同梱のジェネレーターの DLL が受けていた
+- 上げ方: `Packages/manifest.json` に `com.amenone.nullobjectgenerator` と `com.amenone.autocomponentproperty` を足し、`Assets/` の下の `Amenonegames.AutoComponentProperty.dll` と `.meta` を消す。`com.amenone.vcontainerextensions` は、ゲームのコードが使っていなければ外してよい。使っているなら 0.2.0 以降に上げる（0.2.0 より前は古いジェネレーターの DLL を同梱していて、`com.amenone.nullobjectgenerator` と一緒に入れると、属性が二重に定義されて `error CS0101` などでコンパイルが止まる）。手順は README の「7. 旧版からの上げ方」の「2.1.x から 2.2.0 へ」
+- 依存の差し替えでコードの動きは変わらない。生成される `ITextFeedButtonActivatableAsNullObj` と `ITextFastForwardButtonActivatableAsNullObj` の名前と名前空間（`ViewAbstract`）も 2.1.1 と同じ
+- コンパイル警告（CS8632、CS4014、YS1011）を消した。動きは変わらない
