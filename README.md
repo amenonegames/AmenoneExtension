@@ -38,6 +38,14 @@ interface やクラスに属性を書くと、何もしない実装（Null Objec
 https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.nullobjectgenerator#nullobjectgenerator/2.0.1
 ```
 
+### com.amenone.autocomponentproperty
+
+Component のフィールドに `[CompoProp]` を書くと、そのコンポーネントを `GetComponent`（子や親からも選べます）で最初に使う時に取って持っておくプロパティを生成する Source Generator です。生成先は属性を書いた型と同じアセンブリで、asmdef の参照は増えません。Unity 6 以降が対象です。依存はありません。
+
+```
+https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.autocomponentproperty#autocomponentproperty/2.0.0
+```
+
 ### com.amenone.shadermodules
 
 シェーダーから include して使う関数集（cginc）です。ノイズ、フラクタル、イージング、座標の変換、時間、ゼリージュ模様、バイリニアを使ったブラーが入っています。依存はありません。サンプルは URP が要ります。
