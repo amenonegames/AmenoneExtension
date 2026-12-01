@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.0] - 2026-12-01
+### Breaking changes
+- Remove blur.cginc and every function in it: `blur_downsample_box4`, `blur_downsample_center5`, `blur_upsample`, `blur_gaussian5` and `blur_gaussian9`. Shaders that include `Packages/com.amenone.shadermodules/Shaders/blur.cginc` no longer compile
+- Remove the Blur Sample (`Samples~/BlurSample`) and its entry in package.json. An already imported Blur Sample includes blur.cginc, so it no longer compiles either
+- To keep using them, pin the package to the `shadermodules/2.1.1` tag, or copy blur.cginc from 2.1.1 into your own project
+### Changes
+- README: remove the description of blur.cginc and the Blur Sample
+
 ## [2.1.1] - 2026-12-01
 ### Changes
 - noise.cginc: `voronoi`, `cellular`, `voronoi_normalized` and their `fbm_` versions search 5x5 cells instead of 3x3. A feature point can be anywhere in its cell, so the nearest point can be two cells away, and the 3x3 search sometimes returned a farther point (and a wrong second distance for `cellular` and `voronoi_normalized`). The feature points do not move; only the pixels that were wrong change. Each call evaluates 25 cells instead of 9, so these functions cost about 2.8 times as much

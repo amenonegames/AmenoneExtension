@@ -48,10 +48,10 @@ https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.
 
 ### com.amenone.shadermodules
 
-シェーダーから include して使う関数集（cginc）です。ノイズ、フラクタル、イージング、座標の変換、時間、ゼリージュ模様、バイリニアを使ったブラーが入っています。依存はありません。サンプルは URP が要ります。
+シェーダーから include して使う関数集（cginc）です。ノイズ、フラクタル、イージング、座標の変換、時間、ゼリージュ模様が入っています。依存はありません。サンプルは URP が要ります。
 
 ```
-https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.shadermodules#shadermodules/2.1.1
+https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.shadermodules#shadermodules/3.0.0
 ```
 
 ### com.amenone.ecsbridge
