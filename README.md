@@ -67,7 +67,7 @@ https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.
 文章で決めている設計の決まりを、Roslyn Analyzer の警告にするパッケージです。時間の取り方、Unity のメッセージ、ECS の query の作り方、MessagePipe の購読と発行の場所を見ます。想定している構成を AI のコーディングエージェントに伝える指示の文書も入っています。asmdef で参照したアセンブリと、それを参照するアセンブリが対象です。ブランチ `architectureguard` にあり、タグで固定して使います。
 
 ```
-https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.architectureguard#architectureguard/0.3.2
+https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.architectureguard#architectureguard/0.3.3
 ```
 
 ## .unitypackage で配る物
