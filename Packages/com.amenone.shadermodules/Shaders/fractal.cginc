@@ -9,10 +9,38 @@ static const float FRACTAL_GOLDEN_RATIO = 1.6180339887;
 static const float FRACTAL_EDGE_SMOOTHING_PIXELS = 0.75;
 static const float FRACTAL_MIN_JACOBIAN_AXES_SIN_SQUARED = 1e-6;
 static const float FRACTAL_APOLLONIAN_MIN_RADIUS = 0.25;
+static const float FRACTAL_MIN_SMOOTHSTEP_WIDTH = 1e-12;
+static const float FRACTAL_MIN_SEGMENT_COUNT = 1e-3;
+static const float FRACTAL_MIN_TOTAL_SCALE = 1e-30;
+static const float FRACTAL_MIN_GROWTH_PER_QUARTER_TURN = 1e-30;
+static const float FRACTAL_MIN_LOG_GROWTH = 1e-8;
+static const float FRACTAL_MIN_SECONDS_PER_LOOP = 1e-6;
+static const float FRACTAL_MIN_ZOOM_PER_LOOP = 1e-30;
+static const int FRACTAL_KIFS_MAX_ITERATIONS = 16;
+static const int FRACTAL_SIERPINSKI_TRIANGLE_MAX_ITERATIONS = 10;
+static const int FRACTAL_KOCH_SNOWFLAKE_MAX_ITERATIONS = 6;
+static const int FRACTAL_SIERPINSKI_CARPET_MAX_ITERATIONS = 6;
 
 float _fractal_mod(float x, float y)
 {
     return x - y * floor(x / y);
+}
+
+// 組み込みの smoothstep と同じ式。edge0 と edge1 は逆順でもよく、等しい時は edge0 での段差になる
+float _fractal_smoothstep(float edge0, float edge1, float x)
+{
+    float t = saturate((x - edge0) / _amenone_away_from_zero(edge1 - edge0, FRACTAL_MIN_SMOOTHSTEP_WIDTH));
+    return t * t * (3.0 - 2.0 * t);
+}
+
+float _fractal_log_growth(float growthPerQuarterTurn)
+{
+    return log(max(growthPerQuarterTurn, FRACTAL_MIN_GROWTH_PER_QUARTER_TURN));
+}
+
+float _fractal_nonzero_log_growth(float growthPerQuarterTurn)
+{
+    return _amenone_away_from_zero(_fractal_log_growth(growthPerQuarterTurn), FRACTAL_MIN_LOG_GROWTH);
 }
 
 float2x2 _fractal_rotation(float angle)
@@ -61,7 +89,7 @@ float3 cosine_palette(float t, float3 phase)
 // 反復なし
 float zoom_loop_scale(float zoomPerLoop, float progress)
 {
-    return pow(zoomPerLoop, -frac(progress));
+    return pow(max(zoomPerLoop, FRACTAL_MIN_ZOOM_PER_LOOP), -frac(progress));
 }
 
 // in: float2 座標, float2 ズームの中心, float 1 周あたりの拡大率, float 進み具合（1 で 1 周）  out: float2 中心へ拡大した座標。進み具合の整数部は無視するので、自己相似な中心と倍率を渡すと継ぎ目なく繰り返す
@@ -75,8 +103,8 @@ float2 zoom_loop(float2 p, float2 center, float zoomPerLoop, float progress)
 // 反復なし
 float2 fold_kaleidoscope(float2 p, float segmentCount)
 {
-    float halfSegmentAngle = FRACTAL_PI / segmentCount;
-    float angle = atan2(p.y, p.x);
+    float halfSegmentAngle = FRACTAL_PI / _amenone_away_from_zero(segmentCount, FRACTAL_MIN_SEGMENT_COUNT);
+    float angle = vector_angle(p);
     angle = abs(_fractal_mod(angle, 2.0 * halfSegmentAngle) - halfSegmentAngle);
     return length(p) * float2(cos(angle), sin(angle));
 }
@@ -123,13 +151,13 @@ float2 fractal_kifs(float2 p, int iterations, float2 offset, float angle, float 
     float totalScale = 1.0;
     float lineDistance = 1e9;
     float nearestDistance = 1e9;
-    for (int i = 0; i < iterations; i++)
+    for (int i = 0; i < min(iterations, FRACTAL_KIFS_MAX_ITERATIONS); i++)
     {
         p = abs(p) - offset;
         p = mul(rotation, p);
         p *= scale;
         totalScale *= scale;
-        lineDistance = min(lineDistance, abs(p.y) / totalScale);
+        lineDistance = min(lineDistance, abs(p.y) / _amenone_away_from_zero(totalScale, FRACTAL_MIN_TOTAL_SCALE));
         nearestDistance = min(nearestDistance, length(p));
     }
     return float2(lineDistance, nearestDistance);
@@ -150,13 +178,13 @@ float2 fractal_kifs_rings(float2 p, int iterations, float2 offset, float angle, 
     float totalScale = 1.0;
     float ringDistance = 1e9;
     float nearestDistance = 1e9;
-    for (int i = 0; i < iterations; i++)
+    for (int i = 0; i < min(iterations, FRACTAL_KIFS_MAX_ITERATIONS); i++)
     {
         p = abs(p) - offset;
         p = mul(rotation, p);
         p *= scale;
         totalScale *= scale;
-        ringDistance = min(ringDistance, abs(length(p) - ringRadius) / totalScale);
+        ringDistance = min(ringDistance, abs(length(p) - ringRadius) / _amenone_away_from_zero(totalScale, FRACTAL_MIN_TOTAL_SCALE));
         nearestDistance = min(nearestDistance, length(p));
     }
     return float2(ringDistance, nearestDistance);
@@ -170,7 +198,7 @@ float fractal_sierpinski_triangle(float2 p, int iterations)
     const float2 topVertex = float2(0.0, 1.0);
     const float2 mirrorNormal = float2(-0.5, 0.8660254);
     float totalScale = 1.0;
-    for (int i = 0; i < iterations; i++)
+    for (int i = 0; i < min(iterations, FRACTAL_SIERPINSKI_TRIANGLE_MAX_ITERATIONS); i++)
     {
         p.x = abs(p.x);
         p -= 2.0 * min(0.0, dot(p, mirrorNormal)) * mirrorNormal;
@@ -193,7 +221,7 @@ float fractal_koch_snowflake(float2 p, int iterations)
     p -= outerMirrorNormal * max(0.0, dot(p - float2(0.5, 0.0), outerMirrorNormal)) * 2.0;
     p.x += 0.5;
     float totalScale = 1.0;
-    for (int i = 0; i < iterations; i++)
+    for (int i = 0; i < min(iterations, FRACTAL_KOCH_SNOWFLAKE_MAX_ITERATIONS); i++)
     {
         p *= 3.0;
         totalScale *= 3.0;
@@ -210,7 +238,7 @@ float fractal_koch_snowflake(float2 p, int iterations)
 float fractal_sierpinski_carpet(float2 p, int iterations)
 {
     float totalScale = 1.0;
-    for (int i = 0; i < iterations; i++)
+    for (int i = 0; i < min(iterations, FRACTAL_SIERPINSKI_CARPET_MAX_ITERATIONS); i++)
     {
         p = abs(p);
         if (p.y > p.x)
@@ -289,14 +317,14 @@ float2 fractal_kali(float2 p, int iterations, float2 offset)
     return float2(glow, nearestDistance);
 }
 
-// in: float2 座標, float2 らせんの収束点, float 90度回るごとの拡大率（1 だと 0 除算になる）  out: float2 .x=target まわりの角度（90度=1） .y=らせん座標。(x+4, y+1) は同じ点なので frac(coord * 整数) でタイル化する
+// in: float2 座標, float2 らせんの収束点, float 90度回るごとの拡大率（0 より大きく 1 以外。1 だとらせんにならない）  out: float2 .x=target まわりの角度（90度=1） .y=らせん座標。(x+4, y+1) は同じ点なので frac(coord * 整数) でタイル化する
 // 反復なし
 float2 log_spiral_coord(float2 p, float2 target, float growthPerQuarterTurn)
 {
     float2 toTarget = p - target;
     float radius = max(length(toTarget), 1e-5);
-    float logGrowth = log(growthPerQuarterTurn);
-    float quarterTurns = atan2(toTarget.y, toTarget.x) / (FRACTAL_PI / 2.0);
+    float logGrowth = _fractal_nonzero_log_growth(growthPerQuarterTurn);
+    float quarterTurns = vector_angle(toTarget) / (FRACTAL_PI / 2.0);
     float spiral = (log(radius) + logGrowth * quarterTurns) / (4.0 * logGrowth);
     return float2(quarterTurns, spiral);
 }
@@ -308,7 +336,7 @@ float2 golden_spiral_coord(float2 p, float2 target)
     return log_spiral_coord(p, target, FRACTAL_GOLDEN_RATIO);
 }
 
-// in: float2 座標, float2 吸い込む点, float2 湧き出す点, float 90度回るごとの拡大率（1 だと 0 除算になる）  out: float2 source から sink へ巻き込む log_spiral_coord と同じ形式の座標
+// in: float2 座標, float2 吸い込む点, float2 湧き出す点, float 90度回るごとの拡大率（0 より大きく 1 以外。1 だとらせんにならない）  out: float2 source から sink へ巻き込む log_spiral_coord と同じ形式の座標
 // 反復なし
 float2 double_spiral_coord(float2 p, float2 sink, float2 source, float growthPerQuarterTurn)
 {
@@ -317,8 +345,8 @@ float2 double_spiral_coord(float2 p, float2 sink, float2 source, float growthPer
     float sinkDistanceSquared = max(dot(fromSink, fromSink), 1e-9);
     float sourceDistanceSquared = max(dot(fromSource, fromSource), 1e-9);
     float2 mobius = float2(dot(fromSink, fromSource), fromSink.y * fromSource.x - fromSink.x * fromSource.y) / sourceDistanceSquared;
-    float logGrowth = log(growthPerQuarterTurn);
-    float quarterTurns = atan2(mobius.y, mobius.x) / (FRACTAL_PI / 2.0);
+    float logGrowth = _fractal_nonzero_log_growth(growthPerQuarterTurn);
+    float quarterTurns = vector_angle(mobius) / (FRACTAL_PI / 2.0);
     float spiral = (0.5 * log(sinkDistanceSquared / sourceDistanceSquared) + logGrowth * quarterTurns) / (4.0 * logGrowth);
     return float2(quarterTurns, spiral);
 }
@@ -334,13 +362,13 @@ float2 spiral_tile(float2 spiralCoord, float tilesPerUnit)
 // 反復なし
 float log_spiral_line_distance(float2 spiralCoord, float growthPerQuarterTurn)
 {
-    return abs(frac(spiralCoord.y + 0.5) - 0.5) * 4.0 * abs(log(growthPerQuarterTurn));
+    return abs(frac(spiralCoord.y + 0.5) - 0.5) * 4.0 * abs(_fractal_log_growth(growthPerQuarterTurn));
 }
 
 // log_spiral_coord は等角でないので、面積の拡大率から求めた等方近似
 float _fractal_log_spiral_coord_unit_length(float2 p, float2 target, float growthPerQuarterTurn)
 {
-    return length(p - target) * sqrt(2.0 * FRACTAL_PI * abs(log(growthPerQuarterTurn)));
+    return length(p - target) * sqrt(2.0 * FRACTAL_PI * abs(_fractal_log_growth(growthPerQuarterTurn)));
 }
 
 struct FractalKifsStyle
@@ -697,7 +725,7 @@ float _fractal_sierpinski_carpet_scaled_distance(float2 scaled, FractalSierpinsk
 float3 _fractal_sierpinski_carpet_shade(float2 scaled, float scaledSignedDistance, FractalSierpinskiCarpetStyle style)
 {
     float smoothing = edge_smoothing_width(scaled);
-    float fill = smoothstep(smoothing, -smoothing, scaledSignedDistance);
+    float fill = 1.0 - _fractal_smoothstep(-smoothing, smoothing, scaledSignedDistance);
     float3 tint = cosine_palette(style.paletteSpread * (scaled.x - scaled.y) + cycle_by_time(style.paletteSpeed, 1.0) + style.paletteOffset, style.palettePhase);
     return lerp(style.backgroundColor, tint, fill);
 }
@@ -798,7 +826,7 @@ float3 fractal_box_fold_color(float2 p, FractalBoxFoldStyle style)
 {
     float foldScale = oscillate_by_time(style.foldScale, style.foldScaleAmplitude, style.foldScaleSpeed);
     float3 orbit = fractal_box_fold(p * style.coordinateScale, style.iterations, foldScale);
-    float bounded = 1.0 - smoothstep(style.divergedFadeStart, style.divergedFadeEnd, orbit.z);
+    float bounded = 1.0 - _fractal_smoothstep(style.divergedFadeStart, style.divergedFadeEnd, orbit.z);
     float3 tint = cosine_palette(style.paletteSpread * log(orbit.x + 1e-3) + style.paletteOffset, style.palettePhase);
     float3 axisGlow = style.axisGlowColor * _fractal_exp_glow(orbit.y, style.axisGlowIntensity, style.axisGlowSharpness);
     float3 lit = tint * lerp(style.divergedBrightness, 1.0, bounded) + axisGlow * bounded;
@@ -864,7 +892,7 @@ float3 fractal_apollonian_color(float2 p, FractalApollonianStyle style)
     float strength = oscillate_by_time(style.strength, style.strengthAmplitude, style.strengthSpeed);
     float2 orbit = fractal_apollonian(drifted, style.iterations, strength);
     float3 tint = cosine_palette(style.paletteSpread * log(orbit.y + 1e-3) + style.paletteOffset, style.palettePhase);
-    float brightness = style.baseBrightness + style.orbitBrightness * smoothstep(0.0, style.orbitBrightnessFadeDistance, sqrt(orbit.y));
+    float brightness = style.baseBrightness + style.orbitBrightness * _fractal_smoothstep(0.0, style.orbitBrightnessFadeDistance, sqrt(orbit.y));
     return tint * brightness + style.lineColor * _fractal_exp_glow(orbit.x, style.lineGlowIntensity, style.lineGlowSharpness);
 }
 
@@ -989,7 +1017,7 @@ FractalZoomSierpinskiTriangleStyle fractal_zoom_sierpinski_triangle_default_styl
 
 float _fractal_zoom_sierpinski_triangle_progress(FractalZoomSierpinskiTriangleStyle style)
 {
-    return _Time.y / style.secondsPerLoop;
+    return _Time.y / _amenone_away_from_zero(style.secondsPerLoop, FRACTAL_MIN_SECONDS_PER_LOOP);
 }
 
 float2 _fractal_zoom_sierpinski_triangle_zoomed(float2 p, float progress, FractalZoomSierpinskiTriangleStyle style)
@@ -1010,7 +1038,7 @@ float2 _fractal_zoom_sierpinski_triangle_layer_distances(float2 zoomed, FractalZ
 
 float3 _fractal_zoom_sierpinski_triangle_layer_shade(float distanceToTriangle, float3 tint, float smoothing, float zoomedPerScreen, FractalZoomSierpinskiTriangleStyle style)
 {
-    float fill = smoothstep(smoothing, -smoothing, distanceToTriangle);
+    float fill = 1.0 - _fractal_smoothstep(-smoothing, smoothing, distanceToTriangle);
     float glow = _fractal_exp_glow(max(distanceToTriangle, 0.0) / zoomedPerScreen, style.glowIntensity, style.glowSharpness);
     return lerp(style.backgroundColor + tint * glow, tint, fill);
 }
@@ -1020,7 +1048,7 @@ float3 _fractal_zoom_sierpinski_triangle_shade(float2 zoomed, float2 layerDistan
     float smoothing = edge_smoothing_width(zoomed);
     float zoomedPerScreen = _fractal_zoom_sierpinski_triangle_zoomed_per_screen(progress, style);
     float2 fromTop = zoomed - FRACTAL_SIERPINSKI_TRIANGLE_TOP_VERTEX;
-    float hue = log2(length(fromTop) + 1e-4) + style.paletteWaveAmplitude * sin(style.paletteWaveCount * atan2(fromTop.x, -fromTop.y));
+    float hue = log2(length(fromTop) + 1e-4) + style.paletteWaveAmplitude * sin(style.paletteWaveCount * vector_angle(float2(-fromTop.y, fromTop.x)));
     float3 tint = cosine_palette(hue, style.palettePhase);
     float3 coarse = _fractal_zoom_sierpinski_triangle_layer_shade(layerDistances.x, tint, smoothing, zoomedPerScreen, style);
     float3 fine = _fractal_zoom_sierpinski_triangle_layer_shade(layerDistances.y, tint, smoothing, zoomedPerScreen, style);
@@ -1112,7 +1140,7 @@ FractalZoomSierpinskiCarpetStyle fractal_zoom_sierpinski_carpet_default_style()
 
 float _fractal_zoom_sierpinski_carpet_progress(FractalZoomSierpinskiCarpetStyle style)
 {
-    return _Time.y / style.secondsPerLoop;
+    return _Time.y / _amenone_away_from_zero(style.secondsPerLoop, FRACTAL_MIN_SECONDS_PER_LOOP);
 }
 
 float _fractal_zoom_sierpinski_carpet_level(float progress)
@@ -1135,8 +1163,8 @@ float2 _fractal_zoom_sierpinski_carpet_layer_distances(float2 zoomed, float leve
 float3 _fractal_zoom_sierpinski_carpet_shade(float2 p, float2 zoomed, float2 layerDistances, float level, FractalZoomSierpinskiCarpetStyle style)
 {
     float smoothing = edge_smoothing_width(zoomed);
-    float coarseFill = smoothstep(smoothing, -smoothing, layerDistances.x);
-    float fineFill = smoothstep(smoothing, -smoothing, layerDistances.y);
+    float coarseFill = 1.0 - _fractal_smoothstep(-smoothing, smoothing, layerDistances.x);
+    float fineFill = 1.0 - _fractal_smoothstep(-smoothing, smoothing, layerDistances.y);
     float3 tint = cosine_palette(style.paletteSpread * (p.x - p.y) + cycle_by_time(style.paletteSpeed, 1.0) + style.paletteOffset, style.palettePhase);
     return lerp(style.backgroundColor, tint, lerp(coarseFill, fineFill, frac(level)));
 }
@@ -1251,7 +1279,7 @@ float _fractal_zoom_koch_outline_glow(float distanceOnScreen, FractalZoomKochSno
 
 float _fractal_zoom_koch_snowflake_progress(FractalZoomKochSnowflakeStyle style)
 {
-    return _Time.y / style.secondsPerLoop;
+    return _Time.y / _amenone_away_from_zero(style.secondsPerLoop, FRACTAL_MIN_SECONDS_PER_LOOP);
 }
 
 float2 _fractal_zoom_koch_snowflake_layer_distances_on_screen(float2 p, float progress, FractalZoomKochSnowflakeStyle style)
@@ -1362,7 +1390,7 @@ float _fractal_log_spiral_distance(float2 p, FractalLogSpiralStyle style)
     coord.y -= cycle_by_time(style.rotationSpeed, 2.0 * FRACTAL_PI) / (2.0 * FRACTAL_PI);
     float armCount = max(round(style.armCount), 1.0);
     float logRadiusToLine = log_spiral_line_distance(coord * armCount, style.growthPerQuarterTurn) / armCount;
-    float logRadiusPerRadian = 2.0 * log(style.growthPerQuarterTurn) / FRACTAL_PI;
+    float logRadiusPerRadian = 2.0 * _fractal_log_growth(style.growthPerQuarterTurn) / FRACTAL_PI;
     return logRadiusToLine * length(p - style.target) / sqrt(1.0 + logRadiusPerRadian * logRadiusPerRadian);
 }
 
@@ -1370,11 +1398,11 @@ float3 _fractal_log_spiral_shade(float2 p, float distanceToLine, FractalLogSpira
 {
     float halfWidth = 0.5 * style.lineWidth;
     float smoothing = edge_smoothing_width(p);
-    float lineCoverage = smoothstep(halfWidth + smoothing, halfWidth - smoothing, distanceToLine);
+    float lineCoverage = 1.0 - _fractal_smoothstep(halfWidth - smoothing, halfWidth + smoothing, distanceToLine);
     float radius = length(p - style.target);
     float3 tint = cosine_palette(style.paletteSpread * log(max(radius, 1e-5)) + style.paletteOffset, style.palettePhase);
     float3 shaded = lerp(style.backgroundColor, tint, lineCoverage);
-    return lerp(style.backgroundColor, shaded, smoothstep(style.centerFadeInnerRadius, style.centerFadeOuterRadius, radius));
+    return lerp(style.backgroundColor, shaded, _fractal_smoothstep(style.centerFadeInnerRadius, style.centerFadeOuterRadius, radius));
 }
 
 // in: float2 座標（[-1,1]）, FractalLogSpiralStyle 見た目  out: float3 収束点のまわりを回る対数らせんの線の色（画面上でほぼ一定の太さ）
@@ -1492,7 +1520,7 @@ float3 _fractal_spiral_kifs_shade(float2 p, float2 coord, float2 orbit, FractalS
     float3 tint = cosine_palette(coord.y + style.paletteAngleSpread * coord.x + style.paletteSpread * log(orbit.y + 0.05), style.palettePhase);
     float glow = _fractal_exp_glow(orbit.x, style.lineGlowIntensity, style.lineGlowSharpness) + _fractal_exp_glow(orbit.x, style.haloGlowIntensity, style.haloGlowSharpness);
     float3 shaded = style.backgroundColor + tint * glow;
-    return lerp(style.backgroundColor, shaded, smoothstep(style.centerFadeInnerRadius, style.centerFadeOuterRadius, length(p - style.target)));
+    return lerp(style.backgroundColor, shaded, _fractal_smoothstep(style.centerFadeInnerRadius, style.centerFadeOuterRadius, length(p - style.target)));
 }
 
 float _fractal_spiral_kifs_distance_on_screen(float2 p, float2 orbit, FractalSpiralKifsStyle style)

@@ -148,7 +148,7 @@ float2 _zellige_tile_coord(float2 p, ZelligeStyle style)
 
 float _zellige_hue_shift(float2 regionId, float hueVariation)
 {
-    return hueVariation * sin(2.0 * FRACTAL_PI * dot(regionId, ZELLIGE_HUE_WAVE_DIRECTION) / ZELLIGE_COLOR_REPEAT_CELLS);
+    return hueVariation * sin(2.0 * FRACTAL_PI * frac(dot(regionId, ZELLIGE_HUE_WAVE_DIRECTION) / ZELLIGE_COLOR_REPEAT_CELLS));
 }
 
 // out: ZelligeStyle zellige_color の推奨値
@@ -194,9 +194,9 @@ float3 _zellige_shade(float2 tileCoord, ZelligePattern pattern, ZelligeStyle sty
 {
     float smoothing = edge_smoothing_width(tileCoord);
     float halfLineWidth = 0.5 * style.lineWidth;
-    float lineMask = smoothstep(halfLineWidth + smoothing, halfLineWidth - smoothing, pattern.lineDistance);
-    float starMask = smoothstep(smoothing, -smoothing, _zellige_drawn_star_distance(pattern, style));
-    float cornerMask = smoothstep(-smoothing, smoothing, pattern.cornerSide);
+    float lineMask = 1.0 - _fractal_smoothstep(halfLineWidth - smoothing, halfLineWidth + smoothing, pattern.lineDistance);
+    float starMask = 1.0 - _fractal_smoothstep(-smoothing, smoothing, _zellige_drawn_star_distance(pattern, style));
+    float cornerMask = _fractal_smoothstep(-smoothing, smoothing, pattern.cornerSide);
 
     float cellHue = _zellige_hue_shift(pattern.cellId, style.hueVariation);
     float cornerHue = _zellige_hue_shift(pattern.cornerId, style.hueVariation);

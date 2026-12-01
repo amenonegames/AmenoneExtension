@@ -1,5 +1,6 @@
 ﻿#ifndef AMENONE_NOISE_INCLUEDED
 #define AMENONE_NOISE_INCLUEDED
+static const float NOISE_TWO_PI = 6.28318530717959;
 uint2 uhash22(uint2 n)
 {
     uint2 k = uint2(0x456789abu, 0x6789ab45);
@@ -32,33 +33,33 @@ float3 hash23(float2 p)
 }
 
 
-// in: float2 任意の座標  out: half [0,1] の乱数（スカラー）
-half random(in float2 st)
+// in: float2 任意の座標  out: float [0,1] の乱数（スカラー）
+float random(in float2 st)
 {
     uint2 n = asuint(float2(st));
     return float2(uhash22(n)).x / float(0xffffffffu);
 }
 
-// in: half2 任意の座標  out: half [0,1] のバイリニア補間ノイズ
-half noise(in half2 st)
+// in: float2 任意の座標  out: half [0,1] のバイリニア補間ノイズ
+half noise(in float2 st)
 {
     // Splited integer and float values.
-    half2 i = floor(st);
-    half2 f = frac(st);
+    float2 i = floor(st);
+    float2 f = frac(st);
 
-    float a = random(i + half2(0.0, 0.0));
-    float b = random(i + half2(1.0, 0.0));
-    float c = random(i + half2(0.0, 1.0));
-    float d = random(i + half2(1.0, 1.0));
+    float a = random(i + float2(0.0, 0.0));
+    float b = random(i + float2(1.0, 0.0));
+    float c = random(i + float2(0.0, 1.0));
+    float d = random(i + float2(1.0, 1.0));
 
     // -2.0f^3 + 3.0f^2
-    half2 u = f * f * (3.0 - 2.0 * f);
+    float2 u = f * f * (3.0 - 2.0 * f);
 
     return lerp(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
 }
 
-// in: half2 座標, half 初期振幅, int オクターブ数  out: half ノイズをオクターブ重ねした値
-half fbm(in half2 st,half amplitude ,int NUM_OCTAVES)
+// in: float2 座標, half 初期振幅, int オクターブ数  out: half ノイズをオクターブ重ねした値
+half fbm(in float2 st,half amplitude ,int NUM_OCTAVES)
 {
     half v = 0.0;
     half a = amplitude;
@@ -227,8 +228,8 @@ float3 simplex_noise_deriv(float2 v)
     return simplex_noise_deriv(v, gradiant_dir_randomizer);
 }
 
-// in: half2 座標, half 初期振幅, int オクターブ数, float グラデーション方向のランダム化係数  out: half 乱流ノイズ値（絶対値fbm）
-half turbulence(in half2 st,half amplitude ,int NUM_OCTAVES , float gradiantDirRandomizer)
+// in: float2 座標, half 初期振幅, int オクターブ数, float グラデーション方向のランダム化係数  out: half 乱流ノイズ値（絶対値fbm）
+half turbulence(in float2 st,half amplitude ,int NUM_OCTAVES , float gradiantDirRandomizer)
 {
     half v = 0.0;
     half a = amplitude;
@@ -242,32 +243,40 @@ half turbulence(in half2 st,half amplitude ,int NUM_OCTAVES , float gradiantDirR
 
     return v;
 }
-// in: half2 座標, half 初期振幅, int オクターブ数  out: half 乱流ノイズ値
-half turbulence(in half2 st,half amplitude ,int NUM_OCTAVES)
+// in: float2 座標, half 初期振幅, int オクターブ数  out: half 乱流ノイズ値
+half turbulence(in float2 st,half amplitude ,int NUM_OCTAVES)
 {
     const float gradiant_dir_randomizer = 0.024390243902439;// 1.0 / 41.0
     half v = turbulence(st,amplitude,NUM_OCTAVES,gradiant_dir_randomizer);
     return v;
 }
 
-// in: half2 座標, half 初期振幅, int オクターブ数, float オフセット(稜線の高さ), int 縁の鋭さ, float グラデーション方向のランダム化係数  out: half 稜線状ノイズ値
-half ridge(in half2 st,half amplitude ,int NUM_OCTAVES,float offset,int edgePow,float gradiantDirRandomizer)
+// 負の底の pow は結果が決まらない。Direct3D は定数の整数の指数を掛け算に展開するので、それと同じ値になるよう掛け算で求める
+half _noise_integer_power(half x, int exponent)
+{
+    half result = 1.0;
+    for (int i = 0; i < exponent; i++)
+    {
+        result *= x;
+    }
+    return result;
+}
+
+// in: float2 座標, half 初期振幅, int オクターブ数, float オフセット(稜線の高さ), int 縁の鋭さ(1 以上), float グラデーション方向のランダム化係数  out: half 稜線状ノイズ値
+half ridge(in float2 st,half amplitude ,int NUM_OCTAVES,float offset,int edgePow,float gradiantDirRandomizer)
 {
     half v = turbulence(st,amplitude,NUM_OCTAVES,gradiantDirRandomizer);
-    v = offset - v;
-    v = pow(v,edgePow);
-    v = max(v,0);
-    return v;
+    return max(_noise_integer_power(offset - v, edgePow), 0.0);
 }
-// in: half2 座標, half 初期振幅, int オクターブ数, float オフセット, int 縁の鋭さ  out: half 稜線状ノイズ値
-half ridge(in half2 st,half amplitude ,int NUM_OCTAVES,float offset,int edgePow)
+// in: float2 座標, half 初期振幅, int オクターブ数, float オフセット, int 縁の鋭さ  out: half 稜線状ノイズ値
+half ridge(in float2 st,half amplitude ,int NUM_OCTAVES,float offset,int edgePow)
 {
     const float gradiant_dir_randomizer = 0.024390243902439;// 1.0 / 41.0
     half v = ridge(st,amplitude,NUM_OCTAVES,offset,edgePow,gradiant_dir_randomizer);
     return v;
 }
-// in: half2 座標, half 初期振幅, int オクターブ数, float オフセット  out: half 稜線状ノイズ値（edgePow=2）
-half ridge(in half2 st,half amplitude ,int NUM_OCTAVES,float offset)
+// in: float2 座標, half 初期振幅, int オクターブ数, float オフセット  out: half 稜線状ノイズ値（edgePow=2）
+half ridge(in float2 st,half amplitude ,int NUM_OCTAVES,float offset)
 {
     const float gradiant_dir_randomizer = 0.024390243902439;// 1.0 / 41.0
     const int default_edgePow = 2;
@@ -275,17 +284,23 @@ half ridge(in half2 st,half amplitude ,int NUM_OCTAVES,float offset)
     return v;
 }
 
+float2 _noise_wrap_angle(float2 angle)
+{
+    return angle - NOISE_TWO_PI * floor(angle / NOISE_TWO_PI);
+}
+
 // in: float2 正規化済み座標, float2 セルオフセット(位相)  out: float4 .x=F1(最近傍距離) .y=F2(2番目の距離) .zw=最近傍セルID
 float4 _cellularBase(float2 v, float2 cellOffset) {
+    float2 phase = _noise_wrap_angle(cellOffset);
     float F1 = 999.0;
     float F2 = 999.0;
     float2 nearestId = float2(0.0, 0.0);
 
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
+    for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
             float2 cell = floor(v) + float2(x, y);
             float2 randomVal = hash22(cell);
-            float2 featurePoint = cell + 0.5 + 0.5 * sin(cellOffset + 6.28318 * randomVal);//sinで値を0-1間で連続させることで破綻を防ぐ
+            float2 featurePoint = cell + 0.5 + 0.5 * sin(phase + 6.28318 * randomVal);//sinで値を0-1間で連続させることで破綻を防ぐ
             float dist = length(v - featurePoint);
 
             if (dist < F1) {
@@ -308,7 +323,15 @@ float2 voronoi_blur(float2 x, float cell_size, float blur, float2 cellOffset)
     float2 p = floor(v);
     float2 f = frac(v);
 
-    float k = 1.0 + 63.0 * pow(1.0 - blur, 4.0);
+    float k = 1.0 + 63.0 * pow(1.0 - saturate(blur), 4.0);
+
+    // 重みを最近傍の重みとの比で求める。k が大きい時に全セルの重みが float の下限を下回り 0/0 になるのを防ぐ
+    float4 nearest = _cellularBase(v, cellOffset);
+    float nearestFalloff = 1.0 - smoothstep(0.0, 1.414, nearest.x);
+    if (nearestFalloff <= 0.0) {
+        return nearest.wz;
+    }
+    float2 phase = _noise_wrap_angle(cellOffset);
 
     float va = 0.0;
     float idSum = 0.0;
@@ -318,9 +341,9 @@ float2 voronoi_blur(float2 x, float cell_size, float blur, float2 cellOffset)
         for (int i = -2; i <= 2; i++) {
             float2 cell = p + float2(i, j);
             float2 randomVal = hash22(cell);
-            float2 featurePoint = cell + 0.5 + 0.5 * sin(cellOffset + 6.28318 * randomVal);
+            float2 featurePoint = cell + 0.5 + 0.5 * sin(phase + 6.28318 * randomVal);
             float dist = length(featurePoint - v);
-            float ww = pow(1.0 - smoothstep(0.0, 1.414, dist), k);
+            float ww = pow(max((1.0 - smoothstep(0.0, 1.414, dist)) / nearestFalloff, 0.0), k);
             va += randomVal.y * ww;
             idSum += randomVal.x * ww;
             wt += ww;
@@ -361,8 +384,8 @@ float2 voronoi_normalized(float2 v, float cell_size) {
     return voronoi_normalized(v, cell_size, float2(0.0, 0.0));
 }
 
-// in: half2 座標, half 初期振幅, int オクターブ数, float セルサイズ, float2 セルオフセット(位相)  out: float2 .x=voronoiのfbm値 .y=セルIDの累積平均
-float2 fbm_voronoi(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size, float2 cellOffset)
+// in: float2 座標, half 初期振幅, int オクターブ数, float セルサイズ, float2 セルオフセット(位相)  out: float2 .x=voronoiのfbm値 .y=セルIDの累積平均
+float2 fbm_voronoi(in float2 st, half amplitude, int NUM_OCTAVES, float cell_size, float2 cellOffset)
 {
     half v = 0.0;
     half idSum = 0.0;
@@ -379,13 +402,13 @@ float2 fbm_voronoi(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size
 
     return float2(v, idSum / NUM_OCTAVES);
 }
-float2 fbm_voronoi(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size)
+float2 fbm_voronoi(in float2 st, half amplitude, int NUM_OCTAVES, float cell_size)
 {
     return fbm_voronoi(st, amplitude, NUM_OCTAVES, cell_size, float2(0.0, 0.0));
 }
 
-// in: half2 座標, half 初期振幅, int オクターブ数, float セルサイズ, float2 セルオフセット(位相), float ぼかし量[0,1]  out: float2 .x=voronoi_blurのfbm値 .y=セルIDの累積平均
-float2 fbm_voronoi_blur(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size, float2 cellOffset,float blur)
+// in: float2 座標, half 初期振幅, int オクターブ数, float セルサイズ, float2 セルオフセット(位相), float ぼかし量[0,1]  out: float2 .x=voronoi_blurのfbm値 .y=セルIDの累積平均
+float2 fbm_voronoi_blur(in float2 st, half amplitude, int NUM_OCTAVES, float cell_size, float2 cellOffset,float blur)
 {
     half v = 0.0;
     half idSum = 0.0;
@@ -403,14 +426,14 @@ float2 fbm_voronoi_blur(in half2 st, half amplitude, int NUM_OCTAVES, float cell
     return float2(v, idSum / NUM_OCTAVES);
 }
 
-float2 fbm_voronoi_blur(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size,float blur)
+float2 fbm_voronoi_blur(in float2 st, half amplitude, int NUM_OCTAVES, float cell_size,float blur)
 {
     return fbm_voronoi_blur(st, amplitude, NUM_OCTAVES, cell_size, float2(0.0, 0.0), blur);
 }
 
 
-// in: half2 座標, half 初期振幅, int オクターブ数, float セルサイズ, float2 セルオフセット(位相)  out: float2 .x=cellularのfbm値 .y=セルIDの累積平均
-float2 fbm_cellular(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size, float2 cellOffset)
+// in: float2 座標, half 初期振幅, int オクターブ数, float セルサイズ, float2 セルオフセット(位相)  out: float2 .x=cellularのfbm値 .y=セルIDの累積平均
+float2 fbm_cellular(in float2 st, half amplitude, int NUM_OCTAVES, float cell_size, float2 cellOffset)
 {
     half v = 0.0;
     half idSum = 0.0;
@@ -427,13 +450,13 @@ float2 fbm_cellular(in half2 st, half amplitude, int NUM_OCTAVES, float cell_siz
 
     return float2(v, idSum / NUM_OCTAVES);
 }
-float2 fbm_cellular(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size)
+float2 fbm_cellular(in float2 st, half amplitude, int NUM_OCTAVES, float cell_size)
 {
     return fbm_cellular(st, amplitude, NUM_OCTAVES, cell_size, float2(0.0, 0.0));
 }
 
-// in: half2 座標, half 初期振幅, int オクターブ数, float セルサイズ, float2 セルオフセット(位相)  out: float2 .x=voronoi_normalizedのfbm値 .y=セルIDの累積平均
-float2 fbm_voronoi_normalized(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size, float2 cellOffset)
+// in: float2 座標, half 初期振幅, int オクターブ数, float セルサイズ, float2 セルオフセット(位相)  out: float2 .x=voronoi_normalizedのfbm値 .y=セルIDの累積平均
+float2 fbm_voronoi_normalized(in float2 st, half amplitude, int NUM_OCTAVES, float cell_size, float2 cellOffset)
 {
     half v = 0.0;
     half idSum = 0.0;
@@ -450,7 +473,7 @@ float2 fbm_voronoi_normalized(in half2 st, half amplitude, int NUM_OCTAVES, floa
 
     return float2(v, idSum / NUM_OCTAVES);
 }
-float2 fbm_voronoi_normalized(in half2 st, half amplitude, int NUM_OCTAVES, float cell_size)
+float2 fbm_voronoi_normalized(in float2 st, half amplitude, int NUM_OCTAVES, float cell_size)
 {
     return fbm_voronoi_normalized(st, amplitude, NUM_OCTAVES, cell_size, float2(0.0, 0.0));
 }
@@ -522,8 +545,8 @@ float3 curl_noise_fbm(float3 p, half amplitude, int NUM_OCTAVES)
     return float3(x, y, z) * divisor;
 }
 
-// in: half2 座標, half 初期振幅, int オクターブ数, float ワープ強度, float 時間  out: float 2段ドメインワープ値, q/rは中間の歪みベクトル(色付け等に利用可)
-float domain_warp(in half2 st, half amplitude, int NUM_OCTAVES, float warpStrength, float time, out float2 q, out float2 r)
+// in: float2 座標, half 初期振幅, int オクターブ数, float ワープ強度, float 時間  out: float 2段ドメインワープ値, q/rは中間の歪みベクトル(色付け等に利用可)
+float domain_warp(in float2 st, half amplitude, int NUM_OCTAVES, float warpStrength, float time, out float2 q, out float2 r)
 {
     q = float2(
         fbm(st,                    amplitude, NUM_OCTAVES),
@@ -536,18 +559,18 @@ float domain_warp(in half2 st, half amplitude, int NUM_OCTAVES, float warpStreng
     return fbm(st + warpStrength * r, amplitude, NUM_OCTAVES);
 }
 
-float domain_warp(in half2 st, half amplitude, int NUM_OCTAVES, float warpStrength, float time)
+float domain_warp(in float2 st, half amplitude, int NUM_OCTAVES, float warpStrength, float time)
 {
     float2 q, r;
     return domain_warp(st, amplitude, NUM_OCTAVES, warpStrength, time, q, r);
 }
 
-float domain_warp(in half2 st, half amplitude, int NUM_OCTAVES, float warpStrength)
+float domain_warp(in float2 st, half amplitude, int NUM_OCTAVES, float warpStrength)
 {
     return domain_warp(st, amplitude, NUM_OCTAVES, warpStrength, 0.0);
 }
 
-float domain_warp(in half2 st, half amplitude, int NUM_OCTAVES)
+float domain_warp(in float2 st, half amplitude, int NUM_OCTAVES)
 {
     return domain_warp(st, amplitude, NUM_OCTAVES, 1.0);
 }

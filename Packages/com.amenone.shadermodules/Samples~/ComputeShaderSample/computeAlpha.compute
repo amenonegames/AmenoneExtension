@@ -7,30 +7,33 @@
 RWTexture2D<float> ShrinkBuffer;
 Texture2D<float4> Texture;
 
-int pixelPerDivW;
-int pixelPerDivH;
 int divCount;
+
+uint region_count()
+{
+    return (uint)max(divCount, 1);
+}
 
 [numthreads(1,1,1)]
 void ComputeAlpha (uint3 id : SV_DispatchThreadID)
 {
-    float result = 0;
-    uint halfWidthPixelPerDiv = (uint)pixelPerDivW / 2u;
-    uint halfHeightPixelPerDiv = (uint)pixelPerDivH / 2u;
+    uint width, height;
+    Texture.GetDimensions(width, height);
+    uint2 size = max(uint2(width, height), 1u);
+    uint2 start = id.xy * size / region_count();
+    // 画像が分割数より小さい時も、区画ごとに 1 画素は読む
+    uint2 end = max((id.xy + 1u) * size / region_count(), start + 1u);
 
-    for (int i = -(int)halfHeightPixelPerDiv; i <= (int)halfHeightPixelPerDiv; i++)
+    float result = 0;
+    for (uint v = start.y; v < end.y; v++)
     {
-        for (int j = -(int)halfWidthPixelPerDiv; j <= (int)halfWidthPixelPerDiv; j++)
+        for (uint u = start.x; u < end.x; u++)
         {
-            uint u = (id.x * pixelPerDivW) + halfWidthPixelPerDiv + j;
-            uint v = (id.y * pixelPerDivH) + halfHeightPixelPerDiv + i;
-            float4 tex = Texture[uint2(u, v)];
-            result += tex.a;
+            result += Texture[min(uint2(u, v), size - 1u)].a;
         }
     }
-    
-    float denom = 1. / (pixelPerDivW * pixelPerDivH);
-    ShrinkBuffer[uint2(id.x, id.y)] = result * denom;
+
+    ShrinkBuffer[id.xy] = result / ((end.x - start.x) * (end.y - start.y));
 }
 
 RWTexture2D<float4> ResultTexture;
@@ -38,7 +41,10 @@ RWTexture2D<float4> ResultTexture;
 [numthreads(1,1,1)]
 void ExpandTextureResult(uint3 id : SV_DispatchThreadID)
 {
-    uint indexX = id.x / pixelPerDivW;
-    uint indexY = id.y / pixelPerDivH;
-    ResultTexture[uint2(id.x, id.y)] = ShrinkBuffer[uint2(indexX, indexY)];
+    uint width, height;
+    ResultTexture.GetDimensions(width, height);
+    uint2 size = max(uint2(width, height), 1u);
+    // 画素を含む区画のうち、start <= id を満たす最大の番号。ComputeAlpha の start = floor(i * size / count) を解いた形
+    uint2 regionId = min(((id.xy + 1u) * region_count() - 1u) / size, region_count() - 1u);
+    ResultTexture[id.xy] = ShrinkBuffer[regionId];
 }

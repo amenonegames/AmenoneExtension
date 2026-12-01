@@ -43,14 +43,27 @@ namespace Sandbox
 
         private void Start()
         {
+            if (!SystemInfo.supportsComputeShaders)
+            {
+                Debug.LogWarning("Compute shaders are not supported on this device.", this);
+                enabled = false;
+                return;
+            }
+
+            var vertices = new List<Vector3>();
+            _targetMeshFilter.mesh.GetVertices(vertices);// スケールや位置を無視したメッシュデータの頂点座標を取得
+            if (vertices.Count == 0)
+            {
+                Debug.LogWarning("The target mesh has no vertices.", this);
+                enabled = false;
+                return;
+            }
+
             _kernelId = _computeShader.FindKernel("ParticleMain");
             var initializeId = _computeShader.FindKernel("Initialize");
             _copyAliveCountId  = _computeShader.FindKernel("CopyAliveCount");
 
             _computeShader.SetInt(ParticleCount, _count);
-
-            var vertices = new List<Vector3>();
-            _targetMeshFilter.mesh.GetVertices(vertices);// スケールや位置を無視したメッシュデータの頂点座標を取得
 
             var particles = new Particle[_count];
             for (int i = 0; i < _count; i++)
@@ -77,6 +90,7 @@ namespace Sandbox
 
             _aliveCountBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 1,
                 sizeof(uint));
+            _aliveCountBuffer.SetData(new uint[] { 0 });
             _computeShader.SetBuffer(_kernelId, AliveCount, _aliveCountBuffer);
             _computeShader.SetBuffer(_copyAliveCountId, AliveCount, _aliveCountBuffer);
 
