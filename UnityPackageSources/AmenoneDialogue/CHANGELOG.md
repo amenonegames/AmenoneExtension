@@ -111,3 +111,7 @@
 - 互換性の注意: `DialogueStateHandlerBase.HandleAsync(CancellationToken)` を virtual にした。`IOptionDistributable` を自分で実装している場合、止めた時の `ClearOptionsAsync` の `selectedIndex` には、どれも選ばれていない事を表す `-1` が来る。`IOptionView.Activate` に時間のかかる演出を書いている場合、`DistributeOptionAsync` はその完了を待ってから戻るようになった
 - View のテストの asmdef（`amenone.dialogue.view.tests`）が `amenone.dialogue.view.abstract` と UniTask を参照するようになった
 - EditMode テストを 35 件足した（`DialogueRestartTest` 20、`CommandDispatcherTest` 2、`StopDialogueCancellationTest` 5、`StopAndRestartIntegrationTest` 2、`OptionDistributorTest` 6。Logic のテストのアセンブリは計 54 件、通知のテストのアセンブリは計 69 件、View のテストのアセンブリは計 8 件、ライブラリ全体で 131 件）
+
+## [2.2.3] - 2026-12-01
+### Changes
+- README の `com.amenone.autocomponentproperty` の固定先を、タグ `autocomponentproperty/2.0.0` から `autocomponentproperty/2.0.1` に変えた。2.0.1 は、生成コードが `GetComponent<T>()` などをレシーバー無しで呼んでいたため、型や基底クラスが同じ名前のメソッドを隠したり多重定義したりしていると Unity の物でなくそちらを呼んでいた不具合を直した版（`((global::UnityEngine.Component)this).GetComponent<T>()` の形で呼ぶ）。ライブラリのコードは 2.2.2 と同じで、互換性の無い変更は無い。ライブラリの型は取得のメソッドを隠していないので、ライブラリ自体は 2.0.0 でも同じに動く。2.2.2 を入れたプロジェクトは、manifest の行のタグを書き換えるだけでよく、`.unitypackage` を入れ直さなくてよい
