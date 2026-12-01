@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Threading;
 using NUnit.Framework;
@@ -63,7 +64,39 @@ namespace Logic.Tests
             Assert.That(_calls, Is.Zero);
         }
 
+        [Test]
+        public void Dispatch_DecimalArgumentUnderCommaDecimalCulture_ShouldReadTheDotAsTheDecimalPoint()
+        {
+            DispatchUnderCulture("move door 0.5", "de-DE");
+
+            Assert.That(_seconds, Is.EqualTo(0.5f));
+        }
+
+        [Test]
+        public void Dispatch_ThousandsSeparatedArgument_ShouldFailWithoutCallingTheHandler()
+        {
+            LogAssert.Expect(LogType.Error, new Regex("Cannot convert '1,000' to float"));
+
+            Dispatch("move door 1,000");
+
+            Assert.That(_calls, Is.Zero);
+        }
+
         private void Dispatch(string command) => _dispatcher.DispatchCommandAsync(command, CancellationToken.None).GetAwaiter().GetResult();
+
+        private void DispatchUnderCulture(string command, string cultureName)
+        {
+            var originalCulture = CultureInfo.CurrentCulture;
+            CultureInfo.CurrentCulture = new CultureInfo(cultureName);
+            try
+            {
+                Dispatch(command);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+        }
 
         private void Move(string target, float seconds = OmittedSeconds)
         {

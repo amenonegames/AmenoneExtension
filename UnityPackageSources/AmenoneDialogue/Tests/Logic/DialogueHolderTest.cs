@@ -39,6 +39,7 @@ namespace Logic.Tests
             builder.RegisterInstance(new MemoryVariableStore()).As<IVariableStorage>();
             builder.RegisterInstance(new FixedTokenGettable(_dialogueLifetime.Token)).As<ITokenGettable>();
             builder.Register<DialogueFactory>(Lifetime.Singleton).As<IDialogueFactory>();
+            builder.Register<DialogueStateHolder>(Lifetime.Singleton).As<IDialogueStateHolder>();
             builder.Register<DialogueHolder>(Lifetime.Singleton).AsSelf();
             _container = builder.Build();
         }

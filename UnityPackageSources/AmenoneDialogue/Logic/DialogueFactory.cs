@@ -13,6 +13,7 @@ namespace Logic
         private readonly IAsyncPublisher<DialogueCommandEventMessage> _commandEventPublisher;
         private readonly IAsyncPublisher<NodeStart> _nodeStartPublisher;
         private readonly IAsyncPublisher<NodeEnd> _nodeEndPublisher;
+        private readonly IAsyncPublisher<DialogueEventMessage> _eventPublisher;
         private readonly IVariableStorage _variableStorage;
         private readonly YarnProject _yarnProject;
 
@@ -22,6 +23,7 @@ namespace Logic
             IAsyncPublisher<DialogueCommandEventMessage> commandEventPublisher,
             IAsyncPublisher<NodeStart> nodeStartPublisher,
             IAsyncPublisher<NodeEnd> nodeEndPublisher,
+            IAsyncPublisher<DialogueEventMessage> eventPublisher,
             IVariableStorage variableStorage,YarnProject yarnProject)
         {
             _linePublisher = linePublisher;
@@ -29,6 +31,7 @@ namespace Logic
             _commandEventPublisher = commandEventPublisher;
             _nodeStartPublisher = nodeStartPublisher;
             _nodeEndPublisher = nodeEndPublisher;
+            _eventPublisher = eventPublisher;
             _variableStorage = variableStorage;
             _yarnProject = yarnProject;
         }
@@ -63,11 +66,18 @@ namespace Logic
                         new DialogueCommandContext(command.Text))),
 
                 NodeStartHandler = (x) => _nodeStartPublisher.Publish(new NodeStart(new NodeStartContext(x))),
-                DialogueCompleteHandler = () => _nodeEndPublisher.Publish(new NodeEnd())
+                DialogueCompleteHandler = PublishDialogueCompleted
             };
             dialogue.SetProgram(_yarnProject.Program);
 
             return dialogue;
+        }
+
+        // NodeEnd を受けた側がすぐ次の Start を呼べるよう、NodeEnd より先に状態を DialogueStop へ戻す
+        private void PublishDialogueCompleted()
+        {
+            _eventPublisher.Publish(new DialogueEventMessage(DialogueEvent.StopDialogue));
+            _nodeEndPublisher.Publish(new NodeEnd());
         }
     }
 }

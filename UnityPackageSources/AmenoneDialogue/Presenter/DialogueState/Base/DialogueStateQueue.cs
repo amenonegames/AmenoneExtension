@@ -13,6 +13,7 @@ namespace Presenter.DialogueState.Base
         private readonly CancellationTokenSource _lifetimeSource = new CancellationTokenSource();
         private readonly CancellationToken _lifetimeToken;
         private readonly ITokenGettable _rootTokenGettable;
+        private CancellationTokenSource _enqueuedActionsSource = new CancellationTokenSource();
         private bool _disposed;
 
         public DialogueStateQueue() => _lifetimeToken = _lifetimeSource.Token;
@@ -31,11 +32,12 @@ namespace Presenter.DialogueState.Base
         public async UniTask EnqueueAsync(Func<CancellationToken, UniTask> action, CancellationToken cancellationToken = default)
         {
             ThrowIfDisposed();
+            var enqueuedActionsToken = _enqueuedActionsSource.Token;
 
             await _semaphore.WaitAsync(cancellationToken);
             try
             {
-                using var actionTokenSource = LinkActionTokenSource(cancellationToken);
+                using var actionTokenSource = LinkActionTokenSource(enqueuedActionsToken, cancellationToken);
                 if (actionTokenSource.IsCancellationRequested) return;
                 await action(actionTokenSource.Token);
             }
@@ -48,11 +50,12 @@ namespace Presenter.DialogueState.Base
         public async UniTask<T> EnqueueAsync<T>(Func<CancellationToken, UniTask<T>> func, CancellationToken cancellationToken = default)
         {
             ThrowIfDisposed();
+            var enqueuedActionsToken = _enqueuedActionsSource.Token;
 
             await _semaphore.WaitAsync(cancellationToken);
             try
             {
-                using var actionTokenSource = LinkActionTokenSource(cancellationToken);
+                using var actionTokenSource = LinkActionTokenSource(enqueuedActionsToken, cancellationToken);
                 actionTokenSource.Token.ThrowIfCancellationRequested();
                 return await func(actionTokenSource.Token);
             }
@@ -62,8 +65,16 @@ namespace Presenter.DialogueState.Base
             }
         }
 
-        private CancellationTokenSource LinkActionTokenSource(CancellationToken callerToken)
-            => CancellationTokenSource.CreateLinkedTokenSource(_lifetimeToken, RootToken, callerToken);
+        // 古い source は、順番を待っている処理が token を持ったままなので Dispose しない
+        public void CancelEnqueuedActions()
+        {
+            var canceledSource = _enqueuedActionsSource;
+            _enqueuedActionsSource = new CancellationTokenSource();
+            canceledSource.Cancel();
+        }
+
+        private CancellationTokenSource LinkActionTokenSource(CancellationToken enqueuedActionsToken, CancellationToken callerToken)
+            => CancellationTokenSource.CreateLinkedTokenSource(_lifetimeToken, RootToken, enqueuedActionsToken, callerToken);
 
         private void ThrowIfDisposed()
         {

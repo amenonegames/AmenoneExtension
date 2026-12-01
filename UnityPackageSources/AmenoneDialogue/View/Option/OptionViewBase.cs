@@ -8,6 +8,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
+using UnityEngine.UI;
 using ViewAbstract;
 
 namespace View.Option
@@ -28,7 +29,13 @@ namespace View.Option
             gameObject.SetActive(true);
             var chars = data.Line.Message.Select(x => x.Char).ToArray();
             OptionText.SetCharArray(chars);
+            ApplyAvailability(data.IsAvailable);
             return UniTask.CompletedTask;
+        }
+
+        protected virtual void ApplyAvailability(bool isAvailable)
+        {
+            if (TryGetComponent<Selectable>(out var selectable)) selectable.interactable = isAvailable;
         }
 
         public UniTask Focus()
@@ -45,6 +52,7 @@ namespace View.Option
 
         public async UniTask Select()
         {
+            if (!_optionData.IsAvailable) return;
             await _selectOptionEventPublisher.PublishAsync(
                 new DialogueSelectOptionEventMessage(DialogueEvent.OptionSelected,
                     new SelectOptionContext(_optionData.index)));
@@ -52,6 +60,7 @@ namespace View.Option
 
         public UniTask Clear()
         {
+            if (this == null) return UniTask.CompletedTask;
             gameObject.SetActive(false);
             Destroy(gameObject);
             return UniTask.CompletedTask;

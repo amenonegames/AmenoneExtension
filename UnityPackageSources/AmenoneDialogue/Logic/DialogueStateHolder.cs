@@ -56,7 +56,7 @@ namespace Logic
                 (DialogueState.CommandComplete, DialogueEvent.ContinueRequested) =>
                     ReturnWithNextState(out nextState, DialogueState.VMRunning),
 
-                (DialogueState.VMRunning, DialogueEvent.StopDialogue) =>
+                (_, DialogueEvent.StopDialogue) =>
                     ReturnWithNextState(out nextState, DialogueState.DialogueStop),
 
                 _ => ReturnWithNextState(out nextState, CurrentState, false)

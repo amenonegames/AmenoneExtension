@@ -20,32 +20,42 @@ namespace View.Option
             _optionViewFactory = OptionViewFactory;
         }
 
-        public UniTask DistributeOptionAsync(OptionViewContext context, CancellationToken cancellationToken)
+        public async UniTask DistributeOptionAsync(OptionViewContext context, CancellationToken cancellationToken)
         {
-            var optionsData = context.Options;
+            if (cancellationToken.IsCancellationRequested) return;
 
-            foreach (var optionData in optionsData)
-            {
-                var root = _optionRoots.FirstOrDefault(x => x.Key == optionData.MetaData.Key);
-                if (root == null) continue;
-                var optionView = _optionViewFactory.Create();
-                optionView.OptionViewTransform.SetParent(root.Transform);
-                optionView.OptionViewTransform.localPosition = Vector3.zero;
-                optionView.Activate(optionData);
-                _activatedOptions.Add(optionView);
-            }
+            var createdViews = new List<IOptionView>();
+            var activations = context.Options.Select(optionData => ActivateInRoot(optionData, createdViews)).ToArray();
+            await UniTask.WhenAll(activations);
 
-            return UniTask.CompletedTask;
+            if (cancellationToken.IsCancellationRequested) await ClearAsync(createdViews);
         }
 
-        public UniTask ClearOptionsAsync(int selectedIndex, CancellationToken cancellationToken)
+        public UniTask ClearOptionsAsync(int selectedIndex, CancellationToken cancellationToken) => ClearAsync(_activatedOptions.ToArray());
+
+        private UniTask ActivateInRoot(OptionViewData optionData, List<IOptionView> createdViews)
         {
-            foreach (var activatedOption in _activatedOptions)
+            var root = FindRoot(optionData.MetaData.Key) ?? FindRoot(OptionViewKey.Default);
+            if (root == null)
             {
-                activatedOption.Clear();
+                Debug.LogWarning($"No OptionRoot with key '{optionData.MetaData.Key}' or '{OptionViewKey.Default}'. Option {optionData.index} is not shown.");
+                return UniTask.CompletedTask;
             }
-            _activatedOptions.Clear();
-            return UniTask.CompletedTask;
+
+            var optionView = _optionViewFactory.Create();
+            createdViews.Add(optionView);
+            _activatedOptions.Add(optionView);
+            optionView.OptionViewTransform.SetParent(root.Transform);
+            optionView.OptionViewTransform.localPosition = Vector3.zero;
+            return optionView.Activate(optionData);
+        }
+
+        private IOptionRoot FindRoot(OptionViewKey key) => _optionRoots.FirstOrDefault(x => x.Key == key);
+
+        private UniTask ClearAsync(IReadOnlyCollection<IOptionView> views)
+        {
+            foreach (var view in views) _activatedOptions.Remove(view);
+            return UniTask.WhenAll(views.Select(view => view.Clear()));
         }
     }
 }

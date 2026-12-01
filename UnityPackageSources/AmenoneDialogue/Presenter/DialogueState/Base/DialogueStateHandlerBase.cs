@@ -17,7 +17,7 @@ namespace Presenter.DialogueState.Base
             Queue = queue;
         }
 
-        public UniTask HandleAsync(CancellationToken token)
+        public virtual UniTask HandleAsync(CancellationToken token)
         {
             return Queue.EnqueueAsync(async queueToken =>
             {

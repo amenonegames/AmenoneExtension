@@ -25,8 +25,9 @@ namespace Presenter.DialogueState.Handlers
         protected override async UniTask OnEnterState(SelectOptionContext context, CancellationToken token)
         {
             await _optionDistributable.ClearOptionsAsync(context.SelectdIndex, token);
+            if (token.IsCancellationRequested) return;
             _optionSelectedNotifier.NotifyOptionSelected(context.SelectdIndex);
-            _dialogueEventPublisher.Publish(new DialogueEventMessage(DialogueEvent.ContinueRequested));
+            _dialogueEventPublisher.Publish(new DialogueEventMessage(DialogueEvent.ContinueRequested), token);
         }
     }
 }

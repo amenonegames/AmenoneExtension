@@ -91,3 +91,23 @@
 ## [2.2.1] - 2026-11-30
 ### Changes
 - README の `com.amenone.nullobjectgenerator` の固定先を、タグ `nullobjectgenerator/2.0.1` から `nullobjectgenerator/2.0.2` に変えた。2.0.2 は、名前空間を C# のキーワードで書いた型（`namespace @event` など）に `[InterfaceToNullObj]` を付けると、ジェネレーター全体が止まる不具合（CS8785）を直した版。ライブラリのコードは 2.2.0 と同じで、ライブラリ自体は 2.0.1 でも動く。2.2.0 を入れたプロジェクトは、manifest の行のタグを書き換えるだけでよい
+
+## [2.2.2] - 2026-12-01
+### Changes
+- 同じスコープで 2 つ目の会話を始められなかったのを直した。会話が最後まで進んだ後も、`DialogueHolder.Stop()` を呼んだ後も、状態が `DialogueStop` に戻らず、次の `Start` の `StartDialogue` が状態機械に弾かれていた（`StopDialogue` を発行する所が無かった）。2.1.0 で書いた「`Stop` を呼んだ後に `Start` で別のノードを始め直せる」動きは、標準の Presenter では実際には働いていなかった（そのテストは状態機械を通さずに `Continue` を呼んでいた）。2.2.2 で直した
+  - 会話が最後まで進むと（`Dialogue.DialogueCompleteHandler`）、`StopDialogue` を発行してから `NodeEnd` を発行する。`NodeEnd` を受けた時には、状態はもう `DialogueStop` に戻っていて、その購読の中から次の `Start` を呼べる
+  - `DialogueHolder.Stop()` は、`StopDialogue` を発行してから Yarn の対話を止める。Yarn の `Stop` は `DialogueCompleteHandler` を呼ぶので、会話の途中で止めた時も `NodeEnd` が 1 度届く。`StopDialogue` はどの状態からでも `DialogueStop` へ移る
+  - `StopDialogueHandler` は、`DialogueStateQueue` の順番を待たずに `DialogueStop` へ移る。実行中だった状態の処理と順番を待っていた処理は、受けた token のキャンセルで止まる（`DialogueStateQueue.CancelEnqueuedActions` を足した）。止めた後に遅れて届いた通知（`LineVisualizeFinish` など）は、キャンセル済みの token を持つので次の会話の状態を変えない。続けて、入力を `NoAction` にしてから、出ている選択肢を消す。キャンセルの途中で例外が出ても、この後始末までは進む
+  - `InputSwitchPresenter` は、キャンセル済みの token で届いた `InputStateMessage` を無視する。止めた後に古い処理から届いた入力の状態で、ボタンが戻らない
+  - `OptionDistributor.DistributeOptionAsync` は、token がキャンセル済みなら選択肢を出さない。View の `Activate` を待った後にキャンセル済みなら、その呼び出しで出した選択肢だけを消す（止めた側の消去が先に走っていても消し直し、後から始めた会話の選択肢は消さない）。`Activate` と `Clear` が返す `UniTask` を待つようにした（今までは捨てていた）。`OptionViewBase.Clear` は、もう消えた View に呼ばれても何もしない
+  - `SelectedOptionHandler` は、選択肢を消している間に止められた時、選んだ番号を Yarn へ渡さない
+  - 状態が `DialogueStop` でない時の `DialogueHolder.Start` は、警告のログを出して何もしない。今までは状態機械に弾かれる前に Yarn のノードだけが切り替わっていた
+  - `NodeEnd` の購読の中（Yarn の `Continue` や `Stop` の呼び出しの中）で呼んだ `DialogueHolder.Start` は、一番外側の Yarn の呼び出しから戻った後にノードを切り替えて `StartDialogue` を発行する。Yarn の呼び出しの中で `SetNode` すると、次のノードの最初の行が飛んでいた。待っている間の 2 つ目の `Start` は警告のログを出して無視する。Yarn の呼び出しが例外を出した時と `Stop()` を呼んだ時は、待っている `Start` を捨てる。待っていた `Start` が失敗した時は、例外をログに出して `DialogueFailed` を発行する
+  - 止まっている時（`DialogueStop` で、`Start` した会話がまだ動き出していない時を除く）の `DialogueHolder.Stop()` は何もしない。Yarn の `Stop` は止まっている時も `DialogueCompleteHandler` を呼ぶので、続けて 2 度呼ぶと `NodeEnd` が 2 度出ていた
+- 選べない選択肢（`OptionViewData.IsAvailable` が false）が選べたのを直した。`OptionViewBase` は出すが、押しても選択を通知しない。同じ GameObject に uGUI の `Selectable`（`Button` など）があれば、`interactable` を選べるかどうかに合わせて上書きする。派生クラスは `ApplyAvailability(bool isAvailable)`（virtual。`Activate` の中で呼ばれる）を上書きして見た目を変えられる
+- 選択肢のタグの置き場所（`OptionRoot`）が無い時、その選択肢を黙って捨てていたのを直した。`key` が `Default` の `OptionRoot` に出し、それも無ければ警告のログを出す。README の `OptionDictionary` の説明（置き場所の対応に使うと読めた）を、ライブラリが使っていない事に直した。`OptionDictionary` と `OptionDictionaryAsset` の型は残している
+- 命令の引数の数値（`int`、`float`）を、実行環境のカルチャによらず読むようにした（`CultureInfo.InvariantCulture`）。今までは、たとえば `de-DE` で `<<wait 0.5>>` の `.` が桁区切りと読まれ、5 秒になっていた。`1,000` のような桁区切りは読まなくなった（読めない引数として、今までの解析の失敗と同じくエラーのログを出し、命令を呼ばない）
+- 互換性の無い変更: `DialogueFactory` のコンストラクタの引数に `IAsyncPublisher<DialogueEventMessage>` が増えた（`nodeEndPublisher` と `variableStorage` の間）。`DialogueHolder` のコンストラクタの引数の最後に `IDialogueStateHolder` が増えた。`StopDialogueHandler` のコンストラクタの引数に `IAsyncPublisher<InputStateMessage>` と `IOptionDistributable` が増えた。コンテナ（`LogicContainerBuilder`、`PresenterContainerBuilder`）に作らせている場合は直しは要らない。自分で `new` している場合は引数を足す
+- 互換性の注意: `DialogueStateHandlerBase.HandleAsync(CancellationToken)` を virtual にした。`IOptionDistributable` を自分で実装している場合、止めた時の `ClearOptionsAsync` の `selectedIndex` には、どれも選ばれていない事を表す `-1` が来る。`IOptionView.Activate` に時間のかかる演出を書いている場合、`DistributeOptionAsync` はその完了を待ってから戻るようになった
+- View のテストの asmdef（`amenone.dialogue.view.tests`）が `amenone.dialogue.view.abstract` と UniTask を参照するようになった
+- EditMode テストを 35 件足した（`DialogueRestartTest` 20、`CommandDispatcherTest` 2、`StopDialogueCancellationTest` 5、`StopAndRestartIntegrationTest` 2、`OptionDistributorTest` 6。Logic のテストのアセンブリは計 54 件、通知のテストのアセンブリは計 69 件、View のテストのアセンブリは計 8 件、ライブラリ全体で 131 件）

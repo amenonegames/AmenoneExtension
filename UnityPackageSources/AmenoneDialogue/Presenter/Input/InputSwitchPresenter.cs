@@ -22,7 +22,8 @@ namespace Presenter.InputSwitch
             _inputStateSubscriber = InputStateSubscriber;
         }
 
-        public void Initialize() => _subscription = _inputStateSubscriber.Subscribe((msg, _) => On(msg));
+        public void Initialize() => _subscription = _inputStateSubscriber.Subscribe((msg, token) =>
+            token.IsCancellationRequested ? UniTask.CompletedTask : On(msg));
 
         public void Dispose() => _subscription?.Dispose();
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
@@ -104,14 +105,14 @@ namespace Logic
 
                 if (targetType == typeof(int))
                 {
-                    if (int.TryParse(arg, out var intValue))
+                    if (int.TryParse(arg, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
                         return intValue;
                     throw new ArgumentException($"Cannot convert '{arg}' to int for parameter '{parameterName}'");
                 }
 
                 if (targetType == typeof(float))
                 {
-                    if (float.TryParse(arg, out var floatValue))
+                    if (float.TryParse(arg, NumberStyles.Float,CultureInfo.InvariantCulture, out var floatValue))
                         return floatValue;
                     throw new ArgumentException($"Cannot convert '{arg}' to float for parameter '{parameterName}'");
                 }
