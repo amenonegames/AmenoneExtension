@@ -12,6 +12,7 @@ namespace Amenone.ArchitectureGuard.Analyzers
             "deltaTime",
             "time",
             "timeAsDouble",
+            "timeAsRational",
             "smoothDeltaTime",
             "fixedDeltaTime",
             "fixedTime",

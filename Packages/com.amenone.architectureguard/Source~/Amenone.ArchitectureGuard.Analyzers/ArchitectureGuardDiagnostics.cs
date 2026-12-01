@@ -73,7 +73,7 @@ namespace Amenone.ArchitectureGuard.Analyzers
         public static readonly DiagnosticDescriptor PublishingSystemOutsidePublishSystem = new DiagnosticDescriptor(
             id: "AG0008",
             title: "MessagePipe で発行する System が PublishSystem<TPublisher> を継いでいない",
-            messageFormat: "System の {0} が {1} を受け取っていますが、Amenone.EcsBridge.PublishSystem<TPublisher> を継いでいません。発行する System の書き方を 1 つに揃え、注入と前回値の扱いは基底に任せます。{2}複数の種類を発行する場合は、publisher をフィールドに持つ束のクラスを作って、それを型引数にしてください。",
+            messageFormat: "System の {0} が {1} を受け取っていますが、Amenone.EcsBridge.PublishSystem<TPublisher> を継いでいません。発行する System の書き方を 1 つに揃えます。publisher の注入は基底が受け、注入の時の前回値の扱いは OnPublisherInjected() に、値が変わった時だけ発行する判定は PublishChanges() に、派生が書きます。{2}複数の種類を発行する場合は、publisher をフィールドに持つ束のクラスを作って、それを型引数にしてください。",
             category: Category,
             defaultSeverity: DefaultSeverity,
             isEnabledByDefault: true);

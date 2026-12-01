@@ -25,6 +25,7 @@ namespace Amenone.ArchitectureGuard.Analyzers.Tests
         [Theory]
         [InlineData("time")]
         [InlineData("timeAsDouble")]
+        [InlineData("timeAsRational")]
         [InlineData("smoothDeltaTime")]
         [InlineData("fixedDeltaTime")]
         [InlineData("fixedTime")]

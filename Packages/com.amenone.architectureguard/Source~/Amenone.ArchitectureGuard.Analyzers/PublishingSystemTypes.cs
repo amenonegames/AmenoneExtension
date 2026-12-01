@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -43,8 +44,9 @@ namespace Amenone.ArchitectureGuard.Analyzers
 
         public bool InheritsPublishSystem(INamedTypeSymbol type) => InheritsFrom(type, _publishSystem);
 
-        public ImmutableArray<ITypeSymbol> PublishersReceivedBy(INamedTypeSymbol type) =>
+        public ImmutableArray<ITypeSymbol> PublishersReceivedBy(INamedTypeSymbol type, Func<ISymbol, bool> isHandWritten) =>
             type.GetMembers()
+                .Where(isHandWritten)
                 .SelectMany(member => ReceivedTypes.Of(member).Select(received => received.Type))
                 .Where(_publishers.Covers)
                 .Distinct<ITypeSymbol>(SymbolEqualityComparer.Default)

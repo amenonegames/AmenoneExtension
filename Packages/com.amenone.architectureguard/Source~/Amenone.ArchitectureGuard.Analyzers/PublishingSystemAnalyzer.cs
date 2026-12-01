@@ -45,7 +45,7 @@ namespace Amenone.ArchitectureGuard.Analyzers
                 return;
             }
 
-            var publishers = types.PublishersReceivedBy(type);
+            var publishers = types.PublishersReceivedBy(type, member => IsHandWritten(member, context));
             if (publishers.IsEmpty)
             {
                 return;
@@ -61,9 +61,13 @@ namespace Amenone.ArchitectureGuard.Analyzers
 
         // 生成コードの位置に出した診断は捨てられるので、partial の宣言のうち手で書いた物の位置を選ぶ。
         private static Location HandWrittenLocationOf(INamedTypeSymbol type, SymbolAnalysisContext context) =>
-            type.Locations.FirstOrDefault(location =>
-                location.IsInSource && !GeneratedCodeFiles.IsGenerated(location.SourceTree!, context.Options, context.CancellationToken))
-            ?? type.Locations[0];
+            type.Locations.FirstOrDefault(location => IsHandWritten(location, context)) ?? type.Locations[0];
+
+        private static bool IsHandWritten(ISymbol member, SymbolAnalysisContext context) =>
+            member.Locations.Any(location => IsHandWritten(location, context));
+
+        private static bool IsHandWritten(Location location, SymbolAnalysisContext context) =>
+            location.IsInSource && !GeneratedCodeFiles.IsGenerated(location.SourceTree!, context.Options, context.CancellationToken);
 
         private static string DescribePublishers(ImmutableArray<ITypeSymbol> publishers) =>
             string.Join("、", publishers.Select(publisher => publisher.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));

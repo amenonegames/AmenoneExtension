@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.3] - 2026-12-01
+### Changes
+- **パッチ版だが、上げると既存のコードに新しく警告が出る事がある。** 次の 2 つで、どちらも既定の重大度は Warning。ルールセットなどで警告をエラーにしているプロジェクトでは、ビルドが止まる事がある
+  - `Time.timeAsRational` を読むコードに AG0001 が出る。時計から取るように直すか、`[AllowUnityTime("理由")]` を付ける。アセンブリ丸ごと外すなら、`<アセンブリ名>.ruleset` で AG0001 を `Action="None"` にできる（AG0001 は設定で重大度を変えられる）。`#pragma warning disable AG0001` は AG0005 になるので使えない
+  - `[SuppressMessage(category: "…", "AG0001")]` のように、名前付きの引数と位置指定の引数を混ぜてこのパッケージの ID を書いた抑制に AG0005 が出る。AG0005 は `NotConfigurable` なので、ルールセットや `.editorconfig` では重大度を変えられず、外せない。`[SuppressMessage]` をやめ、抑えていた診断を直すか、許可の属性（AG0001〜AG0003）かアセンブリ単位のルールセット（AG0006〜AG0008）に書き換える。警告をエラーにする設定が AG0005 にも当たるかは確かめていない
+- README の入れ方: URL の末尾にタグ `#architectureguard/0.3.3` を付けた。このパッケージは main には無くブランチ `architectureguard` にあり、タグで版を固定して入れる事を書いた。以前の README の、タグの無い URL では入らない
+- AG0008: 診断文の「注入と前回値の扱いは基底に任せます」を直した。`com.amenone.ecsbridge` の `PublishSystem<TPublisher>` は前回値を持たないので、publisher の注入は基底が受け、注入の時の前回値の扱いは `OnPublisherInjected()` に、値が変わった時だけ発行する判定は `PublishChanges()` に派生が書く、とした。README の規則ごとの理由と `AGENT_GUIDE.md` の 8 章も同じように直した
+- AG0008: 生成コードのファイルにある partial の宣言だけが publisher を受け取っている型には出さないようにした。以前は、手で書いた側のクラス名に出していた
+- AG0005: `[SuppressMessage(category: "…", "AG0001")]` のように、名前付きの引数の後ろに位置指定の CheckId を書いた物を見逃していたのを直した
+- AG0001: 読み取りの対象に `Time.timeAsRational` を足した
+- README: 名前空間まで同じ自前の型（自前の `UnityEngine.Time` など）は対象のライブラリの型と区別できず、規則が当たる事を書いた。文書を写す口が、写し先にある違う中身のファイルを確かめずに上書きする事と、写し先をパッケージの文書へのリンクにしない事を書いた
+- `AGENT_GUIDE.md` の 8 章: ecsbridge 0.3.2 の `DefaultWorldSingleton<T>` に合わせ、メインスレッドから呼ぶ事、`IEnableableComponent` には使えない事、`Read()` が値の無い時と 2 つ以上ある時に例外になる事、`Read()` / `Write()` がジョブの完了を待つ事を書いた
+
 ## [0.3.2] - 2026-11-27
 ### Changes
 - パッケージの直下に `LICENSE.md`（MIT。リポジトリの `LICENSE` と同じ文面）を足した。git の URL（`?path=`）で入れると、リポジトリの直下の `LICENSE` は届かないため。README にライセンスの節を足した

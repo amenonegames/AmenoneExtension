@@ -126,8 +126,8 @@ public sealed class ItemPurchasedRelay : IInitializable, IDisposable
 
 - 計算をする System は DI も interface 越しの呼び出しも持たない。データは `IComponentData`、処理は System に置き、Burst と Job に乗る形にする。managed への発行は `PublishSystem<TPublisher>` を継ぐ専用の System に分け、publisher を受け取るのはそこだけにする。（検査なし）
 - managed と ECS の境目は 1 つのアセンブリに狭く保つ。境目の外側は 2〜6 章の構成に従う。（検査なし）
-- managed → ECS は、境目のクラスがシングルトンの component に書く（ecsbridge の `DefaultWorldSingleton<T>`）。各 Entity に配るのは ECS の System。（検査なし）
-- ECS → managed は、`PublishSystem<TPublisher>` を継ぐ System が値の変わった時だけ発行し、Presenter が受ける。複数の種類を出す時は、publisher をフィールドに持つ束のクラスを型引数にする。`ISystem` の struct は基底を継げないので、発行はクラスの System で行う。発行の System の書き方を 1 つに揃え、注入と前回値の扱いは基底に任せる。（AG0008。変わった時だけ出すのは検査なし）
+- managed → ECS は、境目のクラスがシングルトンの component に書く（ecsbridge の `DefaultWorldSingleton<T>`）。各 Entity に配るのは ECS の System。`DefaultWorldSingleton<T>` はメインスレッドから呼ぶ。`IEnableableComponent` の component には使えない。`Read()` は値が無い時に、`Read()` / `Write()` は `T` を持つ Entity が 2 つ以上ある時に例外になる。無いかもしれない時は `Exists()` で確かめてから読む。`Read()` と、既にある値への `Write()` は、更新を終えた System が積んだ `T` のジョブの完了を自分で待つので、呼ぶ側で待たなくてよい。ただし System の更新の最中に呼ぶと、その System がその更新で積んだジョブは待たない。（検査なし）
+- ECS → managed は、`PublishSystem<TPublisher>` を継ぐ System が値の変わった時だけ発行し、Presenter が受ける。複数の種類を出す時は、publisher をフィールドに持つ束のクラスを型引数にする。`ISystem` の struct は基底を継げないので、発行はクラスの System で行う。発行の System の書き方を 1 つに揃える。publisher の注入は基底が受けるが、基底は前回値を持たない。注入の時（初回とスコープの作り直し）の前回値の扱いは `OnPublisherInjected()` に、変わった時だけ出す判定は `PublishChanges()` に書く。どちらも abstract なので、前回値を持たない System も両方を書く（`OnPublisherInjected()` は空の本体でよく、空にした理由を 1 行のコメントで書く）。前回値は ecsbridge の `LastPublishedValue<T>` / `LastPublished<TKey, TValue>` で持てる。（AG0008。変わった時だけ出すのは検査なし）
 - 発行する System は `RegisterSystemFromDefaultWorld` で、publisher（と束）を解決できるスコープに登録する。（検査なし）
 - query は `OnCreate` で作ってフィールドに持つ。`OnUpdate` で作ると、作る（同じ query を探す）処理が毎フレーム走る。`SystemAPI.Query` / `SystemAPI.QueryBuilder` はソース生成が `OnCreate` へ移すので対象外。（AG0006。`OnUpdate` から呼ぶ別のメソッドの中は検査なし）
 - 既定の World をフィールドに持ち続けない。Play に入り直すと World が替わるので、ecsbridge の `DefaultWorldSingleton<T>` / `DefaultWorldQuery` を通して読み書きする。（検査なし）

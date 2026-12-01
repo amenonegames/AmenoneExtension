@@ -3,6 +3,11 @@ namespace Amenone.ArchitectureGuard.Analyzers.Tests
     internal static class UnityEngineStub
     {
         public const string Source = @"
+namespace Unity.IntegerTime
+{
+    public struct RationalTime {}
+}
+
 namespace UnityEngine
 {
     public class Object {}
@@ -15,6 +20,7 @@ namespace UnityEngine
         public static float deltaTime => 0f;
         public static float time => 0f;
         public static double timeAsDouble => 0d;
+        public static Unity.IntegerTime.RationalTime timeAsRational => default;
         public static float smoothDeltaTime => 0f;
         public static float fixedDeltaTime { get; set; }
         public static float fixedTime => 0f;

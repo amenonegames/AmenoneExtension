@@ -4,21 +4,25 @@ Unity プロジェクトで文章として決めている設計の決まりを�
 
 診断が出るのは、`amenone.architectureguard` の asmdef を参照したアセンブリと、そのアセンブリを直接か間接に参照するアセンブリです。Unity は、asmdef のフォルダの下にある `RoslynAnalyzer` ラベル付きの DLL を、その asmdef を参照するアセンブリに適用します。この参照は間接でも数えるので、参照を足していないアセンブリでも、参照を足したアセンブリを参照していれば診断が出ます（Unity 6000.7.0b1 のバッチモードのコンパイルで確認。後述の「確かめた事」）。決まりを守らせたいアセンブリの asmdef に参照を足し、当てたくないアセンブリは、後述の「重大度の変え方」のアセンブリ単位のルールセットで規則を `Action="None"` にしてください（AG0005 はルールセットでも外せません）。
 
-規則が対象にするライブラリ（UnityEngine、Unity.Entities、MessagePipe、com.amenone.ecsbridge）が入っていないプロジェクトやアセンブリでは、その規則は何もしません。型は名前の一致ではなくシンボルで判定するので、自前の `SystemBase` や `ISubscriber<T>`、`PublishSystem<T>` のような同じ名前の型には反応しません。
+規則が対象にするライブラリ（UnityEngine、Unity.Entities、MessagePipe、com.amenone.ecsbridge）が入っていないプロジェクトやアセンブリでは、その規則は何もしません。型は名前の一致ではなくシンボルで判定するので、名前空間の違う自前の `SystemBase` や `ISubscriber<T>`、`PublishSystem<T>` のような同じ名前の型には反応しません。ただし、名前空間まで同じ型（自前で書いた `UnityEngine.Time` や `MessagePipe.ISubscriber<T>` など）は、対象のライブラリの型と区別できず、ライブラリが無くても規則が当たります。
 
 ## 入れ方
+
+このパッケージは main には無く、ブランチ `architectureguard` にあります。版ごとに `architectureguard/<版>` のタグを付けているので、URL の末尾の `#` でタグを指して、版を固定して入れてください。`#` を付けない URL はリポジトリの既定のブランチ（main）を指すので、パッケージが見つからず入りません。
 
 1. Package Manager の「Add package from git URL...」に次の URL を入れます。
 
    ```
-   https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.architectureguard
+   https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.architectureguard#architectureguard/0.3.3
    ```
 
    `Packages/manifest.json` に直接書く場合は次のとおりです。
 
    ```json
-   "com.amenone.architectureguard": "https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.architectureguard"
+   "com.amenone.architectureguard": "https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.architectureguard#architectureguard/0.3.3"
    ```
+
+   版を上げる時は、URL の末尾のタグを新しい版のものに書き換えます。
 
 2. 決まりを守らせたいアセンブリの asmdef の `references` に `amenone.architectureguard` を足します。
 
@@ -39,7 +43,7 @@ Unity プロジェクトで文章として決めている設計の決まりを�
 
 | ID | 対象 | 許可の方法 |
 |---|---|---|
-| AG0001 | `UnityEngine.Time` のうち timeScale の影響を受ける時間の読み取り（`deltaTime`、`time`、`timeAsDouble`、`smoothDeltaTime`、`fixedDeltaTime`、`fixedTime`、`fixedTimeAsDouble`、`timeSinceLevelLoad`、`timeSinceLevelLoadAsDouble`）と、`UnityEngine.Time` のプロパティへの代入（`timeScale`、`fixedDeltaTime`、`maximumDeltaTime`、`captureFramerate` などすべて。`=`、複合代入、`++` / `--`、分解代入を含み、複合代入は代入として 1 件だけ出す）。`timeScale` などを読むだけなら対象外 | `[AllowUnityTime("理由")]` |
+| AG0001 | `UnityEngine.Time` のうち timeScale の影響を受ける時間の読み取り（`deltaTime`、`time`、`timeAsDouble`、`timeAsRational`、`smoothDeltaTime`、`fixedDeltaTime`、`fixedTime`、`fixedTimeAsDouble`、`timeSinceLevelLoad`、`timeSinceLevelLoadAsDouble`）と、`UnityEngine.Time` のプロパティへの代入（`timeScale`、`fixedDeltaTime`、`maximumDeltaTime`、`captureFramerate` などすべて。`=`、複合代入、`++` / `--`、分解代入を含み、複合代入は代入として 1 件だけ出す）。`timeScale` などを読むだけなら対象外 | `[AllowUnityTime("理由")]` |
 | AG0002 | `UnityEngine.Time` の実時間の読み取り（`unscaledDeltaTime`、`unscaledTime`、`unscaledTimeAsDouble`、`fixedUnscaledDeltaTime`、`fixedUnscaledTime`、`fixedUnscaledTimeAsDouble`、`realtimeSinceStartup`、`realtimeSinceStartupAsDouble`） | `[AllowUnityTime("理由")]` |
 | AG0003 | `UnityEngine.MonoBehaviour` を継ぐクラスが宣言する、引数なしの `Awake` / `Start` / `OnDestroy` / `Update` / `LateUpdate` / `FixedUpdate`（戻り値は問わないので `IEnumerator Start` や `async void Start` も対象。`new` で基底のものを隠した宣言も対象） | そのメソッドに `[AllowUnityMessage("理由")]` |
 | AG0004 | 許可の属性の理由が不適切（書かれていない、空、空白だけ、空白を除いて 10 文字未満、文字列定数でない） | なし |
@@ -56,7 +60,7 @@ Unity プロジェクトで文章として決めている設計の決まりを�
 - **AG0005**: 抑制すると、決まりの逸脱がコードから見えなくなります。例外は理由つきの許可の属性で書きます。
 - **AG0006**: `OnUpdate` は毎フレーム呼ばれるので、query を作る（同じ query を探す）処理も毎フレーム走ります。query は `OnCreate` で作ってフィールドに持ちます。`SystemAPI.Query` と `SystemAPI.QueryBuilder` は、Entities のソース生成が query を `OnCreate` へ移すので対象外です。
 - **AG0007**: 発行されたメッセージの受け手を Presenter に集めると、メッセージがどこへ届くかを Presenter だけ読めば追えます。他の層で反応が要る場合は、Presenter が購読して、その層の interface を呼びます。
-- **AG0008**: ECS から MVP へ発行する System の書き方を `PublishSystem<TPublisher>` の 1 つに揃え、publisher の注入と前回値の扱いは基底に任せます。基底が何をするかは `com.amenone.ecsbridge` の README に書いてあります。複数の種類を発行する System は、publisher をフィールドに持つ束のクラスを作り、`PublishSystem<束のクラス>` と書きます。`ISystem` の struct は基底クラスを継げないので、発行は `PublishSystem<TPublisher>` を継ぐクラスの System で行います。
+- **AG0008**: ECS から MVP へ発行する System の書き方を `PublishSystem<TPublisher>` の 1 つに揃えます。publisher の注入（`[Inject] Construct`）と、注入の前に発行しない事は基底が受け持ちます。基底は前回値を持たないので、注入の時（初めての注入と、スコープを作り直した後の注入し直し）の前回値の扱いは `OnPublisherInjected()` に、値が変わった時だけ発行する判定は `PublishChanges()` に、派生の System が書きます。どちらも abstract なので、前回値を持たない System も両方を書きます（`OnPublisherInjected()` は空の本体でよい）。前回値は `LastPublishedValue<T>` や `LastPublished<TKey, TValue>` で持てます。基底が何をするかは `com.amenone.ecsbridge` の README に書いてあります（この節は、タグ `ecsbridge/0.3.2` の実装に合わせて書いています）。複数の種類を発行する System は、publisher をフィールドに持つ束のクラスを作り、`PublishSystem<束のクラス>` と書きます。`ISystem` の struct は基底クラスを継げないので、発行は `PublishSystem<TPublisher>` を継ぐクラスの System で行います。
 
 ID は、実在する ID と大文字小文字まで完全に一致するものだけを対象にします。`#pragma warning disable ag0001` や `AG1234` は AG0005 になりません。なお、Roslyn は pragma の ID を大文字小文字を区別して照合するので、`ag0001` と書いても AG0001 は消えません。
 
@@ -119,7 +123,7 @@ git で入れたパッケージはフォルダの名前に版やハッシュが�
 
 メニューかメソッドで写した物には、写した版を書いた 1 行の HTML コメントが先頭に付きます。2 行目からはパッケージの文書とバイト単位で同じです（パッケージの文書に BOM が付いていれば、BOM だけは除きます）。写しは直接書き換えず、プロジェクト固有の事は `AGENTS.md` などに書きます。
 
-Editor を開くと（スクリプトを読み込むと）、写しがあれば本文をパッケージの文書と比べ、違っていれば警告を 1 回出します。1 回は Editor を起動している間で 1 回です。先頭のコメントの行がある写しはその行を除いて比べ、無い写し（手でコピーした物）は全体を比べます。比べる前に、両方から先頭の BOM を除き、改行を LF に揃えます。git の改行の設定などで BOM や改行だけが変わった写しは、古いと見なしません。写しが無いプロジェクトでは何もしません。比べるだけで、ファイルを書き換えることはありません。パッケージを上げたら、同じメニューかメソッドで写し直します。写しの中身が同じなら、ファイルは書き換えず、書き換えなかった事をログに出します。
+Editor を開くと（スクリプトを読み込むと）、写しがあれば本文をパッケージの文書と比べ、違っていれば警告を 1 回出します。1 回は Editor を起動している間で 1 回です。先頭のコメントの行がある写しはその行を除いて比べ、無い写し（手でコピーした物）は全体を比べます。比べる前に、両方から先頭の BOM を除き、改行を LF に揃えます。git の改行の設定などで BOM や改行だけが変わった写しは、古いと見なしません。写しが無いプロジェクトでは何もしません。比べるだけで、ファイルを書き換えることはありません。パッケージを上げたら、同じメニューかメソッドで写し直します。写しの中身が同じなら、ファイルは書き換えず、書き換えなかった事をログに出します。中身が違えば、写し先にある物が何であっても（手で書いた独自の文書でも）確かめずに丸ごと上書きするので、写し先のパスに独自の文書を置かないでください。写し先をパッケージの文書へのシンボリックリンクにすると、パッケージの文書そのものに先頭の行が書き込まれるので、リンクにもしないでください。
 
 写した文書は、エージェントの指示のファイルから読ませます。`AGENTS.md` には、文書を読むよう文で書きます。例えば次のとおりです。その下に、文書の 10 章の 2 つの表を写して埋めます。
 
@@ -175,13 +179,14 @@ AG0005 には `NotConfigurable` を付けているので、ルールセットや
 - AG0007 は宣言ごとに出します。partial メソッドの宣言と実装、interface の宣言とその明示的な実装、abstract と override では、それぞれに 1 件ずつ出ます。record の主コンストラクタは、引数とそこから作られるプロパティで 1 件です。
 - AG0008 は、`Unity.Entities.SystemBase` と `Unity.Entities.ISystem` のどちらも見つからないアセンブリ、MessagePipe の発行の interface が 1 つも見つからないアセンブリ、`Amenone.EcsBridge.PublishSystem<TPublisher>` が見つからないアセンブリ（`com.amenone.ecsbridge` を入れていない、または参照していないもの）では何もしません。テストのアセンブリの判定は AG0007 と同じで、テストのアセンブリは対象外です。
 - AG0008 が見る宣言の範囲は AG0007 と同じで、その型が自分で宣言したメンバーだけです。基底クラスが宣言した publisher は基底クラスの側で 1 件になり、派生クラスには出ません。`PublishSystem<TPublisher>` を継いでいる型は、publisher を別に持っていても出しません。System が購読の interface だけを受け取っている場合は AG0008 ではなく AG0007 の対象です。
-- AG0008 は partial で宣言が分かれた型にも 1 件だけ出します。出す位置は、生成コードのファイル（`// <auto-generated/>` で始まるもの、名前が `.g.cs` や `.generated.cs` などで終わるもの、`.editorconfig` の `generated_code = true` のもの）にない最初の宣言のクラス名です。生成コードの位置に出した診断は Roslyn が捨てるので、Entities のソース生成などが足した partial の宣言は選びません。
+- AG0008 は partial で宣言が分かれた型にも 1 件だけ出します。出す位置は、生成コードのファイル（`// <auto-generated/>` で始まるもの、名前が `.g.cs` や `.generated.cs` などで終わるもの、`.editorconfig` の `generated_code = true` のもの）にない最初の宣言のクラス名です。生成コードの位置に出した診断は Roslyn が捨てるので、Entities のソース生成などが足した partial の宣言は選びません。publisher を受け取る宣言も、生成コードのファイルにあるものは数えません。生成コードの側だけが publisher を持つ型には出しません。
 
 ## 確かめた事
 
 - AG0001〜AG0005: Unity 6000.7.0b1 のバッチモードのコンパイルで、読み込みと警告、許可の属性、ルールセットを確かめました。
 - AG0006 と AG0007: Unity 6000.7.0b1 のバッチモードのコンパイルで、Unity.Entities と MessagePipe の代用の定義（同じ名前空間・同じアセンブリ名で、必要な型だけを書いたもの）に対して警告が出ること、Presenter のアセンブリと、このパッケージを参照しないアセンブリでは出ないことを確かめました。本物の Entities と MessagePipe を入れた Unity のプロジェクトでは確かめていません。本物を使うプロジェクトのソースには、リポジトリの外のハーネス（Roslyn でコンパイルを作って Analyzer を当てるもの）で当てて、件数を測っただけです。
-- AG0008: Unity 6000.7.0b1 のバッチモードのコンパイルで、Unity.Entities、MessagePipe、com.amenone.ecsbridge の代用の定義に対して警告が出ることを確かめました。本物の Entities、MessagePipe、com.amenone.ecsbridge を入れたプロジェクトのソースには、上と同じハーネスで当てて、`SystemBase` を直接継いで publisher を受け取る System の数と件数が合うことを確かめました。あわせて、このパッケージを入れた別のプロジェクトで、本物の Entities、MessagePipe、com.amenone.ecsbridge を入れた Unity のコンパイルで AG0008 が期待どおりの数だけ出ることを確かめました。
+- AG0008: Unity 6000.7.0b1 のバッチモードのコンパイルで、Unity.Entities、MessagePipe、com.amenone.ecsbridge の代用の定義に対して警告が出ることを確かめました。本物の Entities、MessagePipe、com.amenone.ecsbridge を入れたプロジェクトのソースには、上と同じハーネスで当てて、`SystemBase` を直接継いで publisher を受け取る System の数と件数が合うことを確かめました。あわせて、このパッケージを入れた別のプロジェクトで、本物の Entities、MessagePipe、com.amenone.ecsbridge を入れた Unity のコンパイルで AG0008 が期待どおりの数だけ出ることを確かめました。ハーネスと本物のライブラリでのこの 2 つの確かめは、0.3.1 の時点（Analyzer の規則が 0.3.0 から変わっていない版）で行った物で、0.3.3 では確かめ直していません。
+- 0.3.3 の変更（AG0008 の診断文と、生成コードの側の publisher を数えない判定、AG0005、AG0001）は、代用の定義を置いた Unity のコンパイルとテストで確かめました。本物の Entities、MessagePipe、com.amenone.ecsbridge を入れた Unity では確かめていません。Unity 6000.7.0b1 のバッチモードのコンパイルで、このパッケージを `file:` の参照で入れ、Unity.Entities、MessagePipe、com.amenone.ecsbridge の代用の定義を置いたプロジェクトに対して、AG0008 の新しい診断文、`Time.timeAsRational` の読み取りの AG0001、名前付きの引数の後ろに CheckId を書いた `[SuppressMessage]` の AG0005 が出ることを確かめました。生成コードの側だけが publisher を持つ型に AG0008 が出ないことは、テストだけで確かめています。
 - 適用の範囲: Unity 6000.7.0b1 のバッチモードのコンパイルで、`amenone.architectureguard` を参照するアセンブリ A、A だけを参照するアセンブリ B、B だけを参照するアセンブリ C を作り、B と C に AG0001 が出ること、どれも参照しないアセンブリには出ないことを確かめました。A を参照する Editor だけのアセンブリと、テストのアセンブリ（`UnityEngine.TestRunner` を参照するもの）にも AG0001 が出ました。C の asmdef を `autoReferenced: true` にすると、Assembly-CSharp にも AG0001〜AG0003 が出ました。A を参照し、`<アセンブリ名>.ruleset` で AG0001 と AG0005 を `Action="None"` にしたアセンブリでは、AG0001 は出ず、AG0005 は出ました。
 - 文書を写す口: パッケージを `Packages/` に埋め込んだプロジェクトで確かめました。Unity 6000.7.0b1 のバッチモードの `-executeMethod` で、次のことを確かめています。
   - 写しが作られ、2 行目からがパッケージの文書と同じになる。もう一度写してもファイルは書き換わらない。

@@ -119,9 +119,14 @@ namespace Amenone.ArchitectureGuard.Analyzers
         {
             var arguments = attribute.ArgumentList?.Arguments ?? default;
             return arguments.FirstOrDefault(argument => argument.NameColon?.Name.Identifier.ValueText == CheckIdParameterName)
-                ?? arguments
-                    .Where(argument => argument.NameColon is null && argument.NameEquals is null)
-                    .ElementAtOrDefault(CheckIdParameterPosition);
+                ?? PositionalArgumentAt(arguments, CheckIdParameterPosition);
+        }
+
+        // 名前付きの引数も本来の位置にあれば後ろに位置指定の引数を続けられるので、位置は名前付きの引数を含めて数える。
+        private static AttributeArgumentSyntax? PositionalArgumentAt(SeparatedSyntaxList<AttributeArgumentSyntax> arguments, int position)
+        {
+            var argument = arguments.Where(candidate => candidate.NameEquals is null).ElementAtOrDefault(position);
+            return argument?.NameColon is null ? argument : null;
         }
 
         private static string DiagnosticIdOf(string checkId)

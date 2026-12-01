@@ -67,6 +67,39 @@ namespace Amenone.ArchitectureGuard.Analyzers.Tests
         }
 
         [Fact]
+        public void SuppressMessage_NamedCategoryThenPositionalArchitectureGuardCheckId_ShouldReportAG0005()
+        {
+            const string source = """
+                using System.Diagnostics.CodeAnalysis;
+                using UnityEngine;
+
+                public sealed class Target
+                {
+                    [SuppressMessage(category: "Amenone.ArchitectureGuard", "AG0001")]
+                    public float Elapsed() => Time.deltaTime;
+                }
+                """;
+
+            Assert.Equal(new[] { "AG0005" }, AnalyzerRunner.AnalyzeIds(source));
+        }
+
+        [Fact]
+        public void SuppressMessage_NamedCategoryThenPositionalOtherCheckId_ShouldNotReport()
+        {
+            const string source = """
+                using System.Diagnostics.CodeAnalysis;
+
+                public sealed class Target
+                {
+                    [SuppressMessage(category: "Style", "IDE0051")]
+                    private void Unused() {}
+                }
+                """;
+
+            Assert.Empty(AnalyzerRunner.AnalyzeIds(source));
+        }
+
+        [Fact]
         public void PragmaWarningDisable_AfterDisablingAG0005_ShouldStillReportAG0005()
         {
             const string source = """
