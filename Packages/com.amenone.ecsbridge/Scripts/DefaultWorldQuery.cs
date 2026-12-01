@@ -13,8 +13,11 @@ namespace Amenone.EcsBridge
 
         public EntityQuery Current()
         {
-            if (_defaultWorld.FollowCurrent()) _query = _defaultWorld.Current.EntityManager.CreateEntityQuery(_componentTypes);
+            var world = DefaultWorldFollower.ExistingDefaultWorld();
+            if (_defaultWorld.IsFollowing(world)) return _query;
 
+            _query = world.EntityManager.CreateEntityQuery(_componentTypes);
+            _defaultWorld.Follow(world);
             return _query;
         }
     }

@@ -41,6 +41,7 @@ https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.
 `World.DefaultGameObjectInjectionWorld` のシングルトンを、MVP の側のクラスから読み書きします。
 使うたびに今の既定の World か確かめ、World が替わっていれば query を作り直します。ドメインもシーンも再読み込みしない設定で Play に入り直しても、前の World を見続けません。
 既定の World が無い（null か破棄済み）時は `InvalidOperationException` を投げます。
+どれもメインスレッドから呼んでください。
 
 ```csharp
 public sealed class MoveInputSender
@@ -54,8 +55,16 @@ public sealed class MoveInputSender
 - `new DefaultWorldSingleton<T>(initialValue, createsWhenMissing: true)`: その World を初めて触った時に、シングルトンが無ければ `initialValue` で作ります。既にあれば上書きしません
   - `Remove()` や他所で消えた後は作り直さないので、`Read()` は投げます。`Write()` は作り直します
 - `createsWhenMissing: false`: `Prepare()` や `Read()` では作りません（`Write()` は作ります）。`Exists()` で有無を確かめてください
-- `DefaultWorldSingletonBuffer<T>`: `Buffer()` で今の World のシングルトンのバッファを返します（無ければ空で作る）。返る `DynamicBuffer` は構造の変更（Entity の作成・破棄など）で無効になるので、持ち続けずに毎回 `Buffer()` で取ってください
-- `DefaultWorldQuery`: `Current()` で今の World の `EntityQuery` を返します
+- `Exists()` は、`T` を持つ Entity が 1 つ以上あれば true を返します（2 つ以上でも投げません）
+- シングルトンが無い時の `Read()` と、`T` を持つ Entity が 2 つ以上ある時の `Read()`・`Write()`・`Remove()` は `InvalidOperationException` を投げます。件数は、Entities の安全チェックの有無によらず同じ例外にするため、このパッケージが自分で数えます（安全チェックの無い Player では確かめていません。下の「確かめていない事」）
+- `T` が `IEnableableComponent` の時は対象外です。その World を初めて触った時に `InvalidOperationException` を投げます（Entities のシングルトンの API が、enableable のコンポーネントを受け付けないため）
+- `Read()` は `T` へ書くジョブの完了を、既にある値への `Write()` は `T` を読む・書くジョブの完了を待ってから触ります（`EntityManager.CompleteDependencyBeforeRO<T>()`・`CompleteDependencyBeforeRW<T>()`）。走っているジョブが無ければ、待つ負荷はほとんどありません
+  - 待つのは、更新を終えた System の `Dependency` に入ったジョブです。System の更新の最中に呼ぶと、その System がその更新で積んだジョブは待ちません（`Dependency` が Entities の依存の管理に渡るのは、更新が終わった後です）。System の外で積み、どこにも登録していないジョブも待ちません
+- `DefaultWorldSingletonBuffer<T>`: `Buffer()` で今の World のシングルトンのバッファを返します（無ければ空で作る。同じ World の中で消えた後も、空で作り直す）。返る `DynamicBuffer` は構造の変更（Entity の作成・破棄など）で無効になるので、持ち続けずに毎回 `Buffer()` で取ってください
+  - `T` を持つ Entity が 2 つ以上ある時は `InvalidOperationException` を投げます。`T` が `IEnableableComponent` の時は対象外です（`DefaultWorldSingleton` と同じ）。そのため `Buffer()` のたびに件数を数えます
+  - `T` を読む・書くジョブの完了は、Entities の `GetSingletonBuffer` が待ちます
+- `DefaultWorldQuery`: `Current()` で今の World の `EntityQuery` を返します。返した query の `GetSingleton` などの件数の確かめやジョブの完了待ちは、Entities のままです（安全チェックの有無で動きが変わる所も Entities の通り）
+- どの型も、新しい World の query やシングルトンを作る所で例外になった時は、次の呼び出しでその World をもう一度作り直します（前の World の query を使い続けません）
 
 ### PublishSystem&lt;TPublisher&gt; と LastPublishedValue / LastPublished
 
@@ -236,11 +245,14 @@ Package Manager からこのパッケージの Samples を Import してくだ�
 ## 確かめた事・確かめていない事
 
 - 確かめた事
-  - 上の表の版での、このパッケージの EditMode テスト（束を VContainer のコンテナから注入して 2 種類を発行する事を含む）と、2 つのサンプルのコンパイル
+  - 上の表の版での、このパッケージの EditMode テスト（束を VContainer のコンテナから注入して 2 種類を発行する事を含む）と、2 つのサンプルのコンパイル（サンプルのコンパイルは 0.3.1 までに確かめた物です。0.3.2 ではサンプルを取り込んでおらず、サンプルが呼ぶ `Read()` と `Write()` の署名が変わっていない事を見ただけです）
+  - `DefaultWorldSingleton` と `DefaultWorldSingletonBuffer` で、シングルトンが無い・2 つ以上ある・enableable の時に、このパッケージの文の `InvalidOperationException` になる事と、System が `T` を読む・書くジョブを積んだ直後の `Read()`・`Write()` が完了後の値を読み書きする事（上の表の版の、Editor の EditMode テスト。Entities の安全チェックは有効）
+  - ジョブのテストは、Editor の安全チェックが完了待ちの抜けを例外にする事に頼った、回帰の検知です（0.3.1 のコードでは、この例外で落ちる事を確かめた）
   - `DefaultWorldSingleton` などの送る側の部品と `WorldClockDriver` は、0.1.0 を取り込んだ実際のゲームのプロジェクトの Play で、World を作り直した後まで動く事（Unity 6000.7.0b1、Entities 6.7.0、VContainer 1.19.0。上の表の版と同じ。利用側のプロジェクトからの報告による）
   - LifetimeScope を破棄しても、System は破棄済みの publisher を持ち続けます。MessagePipe（上の表のコミット）の破棄済みのブローカーへの `Publish` は、`IPublisher<T>` でも `IBufferedPublisher<T>` でも例外になりません（リポジトリの外の検証用のプロジェクトで、スコープを Dispose してから System を Update する EditMode テストで確かめた。このテストはこのリポジトリには入っていません）
 - 確かめていない事
   - `PublishSystem<TPublisher>` と `LastPublishedValue` / `LastPublished` は、実際のゲームではまだ使われていません（EditMode テストだけ）
   - サンプルの Play モードでの動き、ビルドした実機、Entities 1.x、VContainer 1.19.0 より古い版
+  - Entities の安全チェックの無い Player での、このパッケージの動き全般（0 件の `Read()` の例外、2 つ以上の時の例外、ジョブの完了待ち）。Entities 6.7.0 のソースを読んで、件数の確かめと完了待ちが安全チェックによらずこのパッケージのコードで行われる事を確かめただけで、ビルドして動かしてはいません
 - 制限
   - 既定の World（`World.DefaultGameObjectInjectionWorld`）だけを扱います。名前付きの World や複数の World には対応していません

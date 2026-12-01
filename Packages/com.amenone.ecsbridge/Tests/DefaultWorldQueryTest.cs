@@ -35,6 +35,22 @@ namespace Amenone.EcsBridge.Tests
             Assert.That(query.Current(), Is.EqualTo(query.Current()));
         }
 
+        [Test]
+        public void Current_AfterFailingToFollowNewWorld_ShouldMatchEntitiesOfNewWorldOnRetry()
+        {
+            var query = new DefaultWorldQuery(ComponentType.ReadOnly<TestValue>());
+            CreateValueEntities(DefaultWorld, 2);
+            query.Current();
+            var nextWorld = ReplaceDefaultWorld();
+            CreateValueEntities(nextWorld, 1);
+
+            nextWorld.EntityManager.BeginExclusiveEntityTransaction();
+            Assert.That(() => query.Current(), Throws.InvalidOperationException);
+            nextWorld.EntityManager.EndExclusiveEntityTransaction();
+
+            Assert.That(query.Current().CalculateEntityCount(), Is.EqualTo(1));
+        }
+
         private static void CreateValueEntities(World world, int count)
         {
             for (var i = 0; i < count; i++) world.EntityManager.CreateEntity(typeof(TestValue));

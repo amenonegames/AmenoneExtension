@@ -1,5 +1,15 @@
 ﻿# Changelog
 
+## [0.3.2] - 2026-12-01
+### Changes
+- DefaultWorldSingleton: Read() completes the jobs that write T, and Write() to an existing value completes the jobs that read or write T (EntityManager.CompleteDependencyBeforeRO / CompleteDependencyBeforeRW). Reading or writing right after a system scheduled such a job no longer throws in the editor. As far as the Entities 6.7.0 source reads, 0.3.1 did not complete these jobs in a build without safety checks either; this is not verified in a player
+- DefaultWorldSingleton / DefaultWorldSingletonBuffer: the package counts the entities itself instead of relying on the Entities safety checks. Read() throws InvalidOperationException when the singleton is missing, and Read(), Write(), Remove() and Buffer() throw InvalidOperationException when several entities have T. As far as the Entities 6.7.0 source reads, 0.3.1 could read an undefined value in a build without safety checks; this is not verified in a player
+- DefaultWorldSingleton / DefaultWorldSingletonBuffer: counting the entities adds a small cost to every Read(), Write(), Remove() and Buffer() call
+- DefaultWorldSingletonBuffer: Buffer() creates an empty buffer again when the singleton entity was destroyed in the same world
+- DefaultWorldSingleton / DefaultWorldSingletonBuffer: an enableable T is not supported and throws InvalidOperationException the first time a world is touched, because the Entities singleton API does not take enableable component types. Exists() returns true when one or more entities have T, and does not throw when there are several
+- DefaultWorldSingleton / DefaultWorldSingletonBuffer / DefaultWorldQuery: when creating the query or the singleton for a new default world throws, the next call prepares the new world again instead of using the query left from the failed call
+- README: call these types from the main thread; which jobs Read() and Write() wait for (not the jobs that a system schedules in the update it is running); what DefaultWorldQuery leaves to Entities
+
 ## [0.3.1] - 2026-11-27
 ### Changes
 - Add LICENSE.md (MIT, the same text as the repository LICENSE) to the package, so that installing through the git URL with ?path= brings the license along

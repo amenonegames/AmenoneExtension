@@ -11,4 +11,14 @@ namespace Amenone.EcsBridge.Tests
     {
         public int Value;
     }
+
+    public struct TestEnableableValue : IComponentData, IEnableableComponent
+    {
+        public int Value;
+    }
+
+    public struct TestEnableableElement : IBufferElementData, IEnableableComponent
+    {
+        public int Value;
+    }
 }

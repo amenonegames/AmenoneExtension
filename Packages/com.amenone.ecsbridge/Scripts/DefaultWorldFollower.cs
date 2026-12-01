@@ -7,7 +7,7 @@ namespace Amenone.EcsBridge
     {
         public World Current { get; private set; }
 
-        public bool FollowCurrent()
+        public static World ExistingDefaultWorld()
         {
             var world = World.DefaultGameObjectInjectionWorld;
             if (world is not { IsCreated: true })
@@ -16,10 +16,11 @@ namespace Amenone.EcsBridge
                     "World.DefaultGameObjectInjectionWorld is null or already disposed. Create the default world before reading or writing it through Amenone.EcsBridge.");
             }
 
-            if (Current == world) return false;
-
-            Current = world;
-            return true;
+            return world;
         }
+
+        public bool IsFollowing(World world) => Current == world;
+
+        public void Follow(World world) => Current = world;
     }
 }

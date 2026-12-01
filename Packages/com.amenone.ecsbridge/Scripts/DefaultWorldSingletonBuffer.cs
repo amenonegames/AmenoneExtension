@@ -13,16 +13,25 @@ namespace Amenone.EcsBridge
         public DynamicBuffer<T> Buffer()
         {
             FollowCurrentWorld();
+            var entityCount = EntityCount();
+            if (entityCount == 0) _defaultWorld.Current.EntityManager.CreateSingletonBuffer<T>();
+
+            SingletonComponent<T>.ThrowIfSeveral(entityCount);
             return _query.GetSingletonBuffer<T>();
         }
 
+        private int EntityCount() => _query.CalculateEntityCountWithoutFiltering();
+
         private void FollowCurrentWorld()
         {
-            if (!_defaultWorld.FollowCurrent()) return;
+            var world = DefaultWorldFollower.ExistingDefaultWorld();
+            if (_defaultWorld.IsFollowing(world)) return;
 
-            var entityManager = _defaultWorld.Current.EntityManager;
-            _query = entityManager.CreateEntityQuery(ComponentType.ReadWrite<T>());
-            if (_query.IsEmpty) entityManager.CreateSingletonBuffer<T>();
+            SingletonComponent<T>.ThrowIfEnableable();
+            _query = world.EntityManager.CreateEntityQuery(ComponentType.ReadWrite<T>());
+            if (EntityCount() == 0) world.EntityManager.CreateSingletonBuffer<T>();
+
+            _defaultWorld.Follow(world);
         }
     }
 }

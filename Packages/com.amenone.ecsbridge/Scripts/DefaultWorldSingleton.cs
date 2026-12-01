@@ -1,4 +1,5 @@
-﻿using Unity.Entities;
+﻿using System;
+using Unity.Entities;
 
 namespace Amenone.EcsBridge
 {
@@ -22,42 +23,61 @@ namespace Amenone.EcsBridge
         public bool Exists()
         {
             FollowCurrentWorld();
-            return !_query.IsEmpty;
+            return EntityCount() > 0;
         }
 
         public void Remove()
         {
             FollowCurrentWorld();
-            if (_query.IsEmpty) return;
+            var entityCount = EntityCount();
+            if (entityCount == 0) return;
 
+            SingletonComponent<T>.ThrowIfSeveral(entityCount);
             _defaultWorld.Current.EntityManager.DestroyEntity(_query.GetSingletonEntity());
         }
 
         public T Read()
         {
             FollowCurrentWorld();
+            var entityCount = EntityCount();
+            if (entityCount == 0)
+            {
+                throw new InvalidOperationException(
+                    $"The default world has no {typeof(T).Name} singleton. Write it before reading it through Amenone.EcsBridge, or check Exists() first.");
+            }
+
+            SingletonComponent<T>.ThrowIfSeveral(entityCount);
+            _defaultWorld.Current.EntityManager.CompleteDependencyBeforeRO<T>();
             return _query.GetSingleton<T>();
         }
 
         public void Write(T value)
         {
             FollowCurrentWorld();
-            if (_query.IsEmpty)
+            var entityCount = EntityCount();
+            if (entityCount == 0)
             {
                 _defaultWorld.Current.EntityManager.CreateSingleton(value);
                 return;
             }
 
+            SingletonComponent<T>.ThrowIfSeveral(entityCount);
+            _defaultWorld.Current.EntityManager.CompleteDependencyBeforeRW<T>();
             _query.SetSingleton(value);
         }
 
+        private int EntityCount() => _query.CalculateEntityCountWithoutFiltering();
+
         private void FollowCurrentWorld()
         {
-            if (!_defaultWorld.FollowCurrent()) return;
+            var world = DefaultWorldFollower.ExistingDefaultWorld();
+            if (_defaultWorld.IsFollowing(world)) return;
 
-            var entityManager = _defaultWorld.Current.EntityManager;
-            _query = entityManager.CreateEntityQuery(ComponentType.ReadWrite<T>());
-            if (_createsWhenMissing && _query.IsEmpty) entityManager.CreateSingleton(_initialValue);
+            SingletonComponent<T>.ThrowIfEnableable();
+            _query = world.EntityManager.CreateEntityQuery(ComponentType.ReadWrite<T>());
+            if (_createsWhenMissing && EntityCount() == 0) world.EntityManager.CreateSingleton(_initialValue);
+
+            _defaultWorld.Follow(world);
         }
     }
 }
