@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 using Xunit;
@@ -34,6 +35,72 @@ namespace Sample
         public object ReadChildBodies() => ChildBodies;
 
         public object ReadMarker() => Marker;
+    }
+}";
+
+        private const string LookupFields = @"
+        [CompoProp] private Rigidbody _body;
+        [CompoProp(GetFrom.Children)] private Rigidbody _childBody;
+        [CompoProp(GetFrom.Parent)] private Rigidbody _parentBody;
+        [CompoProp] private Rigidbody[] _bodies;
+        [CompoProp(GetFrom.Children)] private Rigidbody[] _childBodies;
+        [CompoProp(GetFrom.Parent)] private Rigidbody[] _parentBodies;
+
+        public object[] ReadAll() => new object[] { Body, ChildBody, ParentBody, Bodies, ChildBodies, ParentBodies };
+";
+
+        private const string ShadowingSource = @"
+using AutoComponentProperty;
+using UnityEngine;
+
+namespace Sample
+{
+    public class Shadowing : MonoBehaviour
+    {
+        public new T GetComponent<T>() => default;
+        public new T[] GetComponents<T>() => null;
+        public new T GetComponentInChildren<T>(bool includeInactive) => default;
+        public new T[] GetComponentsInChildren<T>(bool includeInactive) => null;
+        public new T GetComponentInParent<T>(bool includeInactive) => default;
+        public new T[] GetComponentsInParent<T>(bool includeInactive) => null;
+    }
+
+    public partial class HidingPlayer : MonoBehaviour
+    {
+        public new T GetComponent<T>() => default;
+        public new T[] GetComponents<T>() => null;
+        public new T GetComponentInChildren<T>(bool includeInactive) => default;
+        public new T[] GetComponentsInChildren<T>(bool includeInactive) => null;
+        public new T GetComponentInParent<T>(bool includeInactive) => default;
+        public new T[] GetComponentsInParent<T>(bool includeInactive) => null;
+" + LookupFields + @"
+    }
+
+    public partial class HiddenInBasePlayer : Shadowing
+    {
+" + LookupFields + @"
+    }
+
+    public partial class OverloadingPlayer : MonoBehaviour
+    {
+        public T GetComponent<T>(string tag = null) => default;
+        public T[] GetComponents<T>(string tag = null) => null;
+        public T GetComponentInChildren<T>(bool includeInactive, string tag = null) => default;
+        public T[] GetComponentsInChildren<T>(bool includeInactive, string tag = null) => null;
+        public T GetComponentInParent<T>(bool includeInactive, string tag = null) => default;
+        public T[] GetComponentsInParent<T>(bool includeInactive, string tag = null) => null;
+" + LookupFields + @"
+    }
+
+    public partial class NonMethodPlayer : MonoBehaviour
+    {
+        public new int GetComponent;
+        public new int GetComponents => 0;
+        public new int GetComponentInChildren;
+        public new int GetComponentsInChildren => 0;
+        public new int GetComponentInParent;
+        public new int GetComponentsInParent => 0;
+" + LookupFields + @"
     }
 }";
 
@@ -95,6 +162,41 @@ namespace Sample
             Assert.Equal(new[] { "GetComponentsInChildren:True", "GetComponentInParent:True" }, loaded.Lookups(player));
         }
 
+        [Theory]
+        [InlineData("Sample.HidingPlayer")]
+        [InlineData("Sample.HiddenInBasePlayer")]
+        [InlineData("Sample.OverloadingPlayer")]
+        public void Property_LookupNameHiddenOrOverloaded_ShouldCallUnityComponent(string typeName) =>
+            AssertEveryLookupCallsUnityComponent(typeName);
+
+        [Fact]
+        public void Property_LookupNameTakenByFieldOrProperty_ShouldStillCompileThroughTheCast() =>
+            AssertEveryLookupCallsUnityComponent("Sample.NonMethodPlayer");
+
+        private static void AssertEveryLookupCallsUnityComponent(string typeName)
+        {
+            var loaded = Loaded.From(GeneratorRunner.Run(ShadowingSource).AssertCompilesCleanly());
+            var player = loaded.Create(typeName);
+            var body = loaded.CreateUnity("UnityEngine.Rigidbody");
+            loaded.Attached(player).Add(body);
+
+            var read = (object[])loaded.Invoke(player, "ReadAll")!;
+
+            Assert.All(read.Take(3), single => Assert.Same(body, single));
+            Assert.All(read.Skip(3), array => Assert.Same(body, Assert.Single((Array)array)));
+            Assert.Equal(
+                new[]
+                {
+                    "GetComponent",
+                    "GetComponentInChildren:True",
+                    "GetComponentInParent:True",
+                    "GetComponents",
+                    "GetComponentsInChildren:True",
+                    "GetComponentsInParent:True",
+                },
+                loaded.Lookups(player));
+        }
+
         private sealed class Loaded
         {
             private Loaded(Assembly target, Assembly unity)
@@ -116,7 +218,9 @@ namespace Sample
                 return new Loaded(target, unity);
             }
 
-            public object CreatePlayer() => Activator.CreateInstance(Target.GetType("Sample.Player")!)!;
+            public object CreatePlayer() => Create("Sample.Player");
+
+            public object Create(string typeName) => Activator.CreateInstance(Target.GetType(typeName)!)!;
 
             public object CreateUnity(string typeName) => Activator.CreateInstance(Unity.GetType(typeName)!)!;
 

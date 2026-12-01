@@ -38,7 +38,7 @@ namespace Sample
             {
                 if (_rigidbody == null)
                 {
-                    return _rigidbody = GetComponent<global::UnityEngine.Rigidbody>();
+                    return _rigidbody = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Rigidbody>();
                 }
 
                 return _rigidbody;
@@ -51,7 +51,7 @@ namespace Sample
             {
                 if (_parts == null)
                 {
-                    return _parts = GetComponentsInChildren<global::UnityEngine.Transform>(true);
+                    return _parts = ((global::UnityEngine.Component)this).GetComponentsInChildren<global::UnityEngine.Transform>(true);
                 }
 
                 return _parts;

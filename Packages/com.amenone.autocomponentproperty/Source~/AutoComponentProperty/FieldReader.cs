@@ -151,6 +151,14 @@ namespace Amenone.AutoComponentProperty
                 return own.ToDisplayString();
             }
 
+            // Only a method declared in the type itself clashes with the generated getter (CS0082), whatever its type parameters;
+            // one in a base class does not.
+            var getter = type.GetMembers(GetterName(propertyName)).FirstOrDefault(HasGetterSignature);
+            if (getter != null)
+            {
+                return getter.ToDisplayString();
+            }
+
             for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
             {
                 var inherited = baseType.GetMembers(propertyName).FirstOrDefault(member => compilation.IsSymbolAccessibleWithin(member, type));
@@ -162,6 +170,10 @@ namespace Amenone.AutoComponentProperty
 
             return null;
         }
+
+        private static string GetterName(string propertyName) => "get_" + propertyName;
+
+        private static bool HasGetterSignature(ISymbol member) => member is IMethodSymbol { Parameters.Length: 0 };
 
         private static TypeShell ShellOf(INamedTypeSymbol type)
         {

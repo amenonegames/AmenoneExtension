@@ -30,13 +30,13 @@ namespace Sample
 }";
             var generated = GeneratorRunner.Run(source).AssertCompilesCleanly().Source("Sample.Player.CompoProp.g.cs");
 
-            Assert.Contains("return _body = GetComponent<global::UnityEngine.Rigidbody>();", generated);
-            Assert.Contains("return _bodies = GetComponents<global::UnityEngine.Rigidbody>();", generated);
-            Assert.Contains("return _child = GetComponentInChildren<global::UnityEngine.Transform>(true);", generated);
-            Assert.Contains("return _childList = GetComponentsInChildren<global::UnityEngine.Transform>(true);", generated);
-            Assert.Contains("return _parent = GetComponentInParent<global::UnityEngine.Transform>(true);", generated);
-            Assert.Contains("return _parentList = GetComponentsInParent<global::UnityEngine.Transform>(true);", generated);
-            Assert.Contains("return _overridden = GetComponentInParent<global::UnityEngine.Rigidbody>(true);", generated);
+            Assert.Contains("return _body = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Rigidbody>();", generated);
+            Assert.Contains("return _bodies = ((global::UnityEngine.Component)this).GetComponents<global::UnityEngine.Rigidbody>();", generated);
+            Assert.Contains("return _child = ((global::UnityEngine.Component)this).GetComponentInChildren<global::UnityEngine.Transform>(true);", generated);
+            Assert.Contains("return _childList = ((global::UnityEngine.Component)this).GetComponentsInChildren<global::UnityEngine.Transform>(true);", generated);
+            Assert.Contains("return _parent = ((global::UnityEngine.Component)this).GetComponentInParent<global::UnityEngine.Transform>(true);", generated);
+            Assert.Contains("return _parentList = ((global::UnityEngine.Component)this).GetComponentsInParent<global::UnityEngine.Transform>(true);", generated);
+            Assert.Contains("return _overridden = ((global::UnityEngine.Component)this).GetComponentInParent<global::UnityEngine.Rigidbody>(true);", generated);
         }
 
         [Fact]
@@ -86,8 +86,8 @@ namespace Sample
 }";
             var generated = GeneratorRunner.Run(source).AssertCompilesCleanly().Source("Sample.Player.CompoProp.g.cs");
 
-            Assert.Contains("return _body = GetComponent<global::UnityEngine.Rigidbody>();", generated);
-            Assert.Contains("return _anchor = GetComponent<global::UnityEngine.Transform>();", generated);
+            Assert.Contains("return _body = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Rigidbody>();", generated);
+            Assert.Contains("return _anchor = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Transform>();", generated);
         }
 
         [Fact]
@@ -196,13 +196,13 @@ namespace Sample
             var free = result.Source("Sample.Free`1.CompoProp.g.cs");
 
             Assert.Contains("private T Value", holder);
-            Assert.Contains("return _value = GetComponent<T>();", holder);
+            Assert.Contains("return _value = ((global::UnityEngine.Component)this).GetComponent<T>();", holder);
             Assert.Contains("private T[] Values", holder);
-            Assert.Contains("return _values = GetComponentsInChildren<T>(true);", holder);
+            Assert.Contains("return _values = ((global::UnityEngine.Component)this).GetComponentsInChildren<T>(true);", holder);
             Assert.Contains("private TOuter OuterPart", holder);
-            Assert.Contains("return _outerPart = GetComponentInParent<TOuter>(true);", holder);
-            Assert.Contains("return _any = GetComponent<TAny>();", free);
-            Assert.Contains("return _anyChildren = GetComponentsInChildren<TAny>(true);", free);
+            Assert.Contains("return _outerPart = ((global::UnityEngine.Component)this).GetComponentInParent<TOuter>(true);", holder);
+            Assert.Contains("return _any = ((global::UnityEngine.Component)this).GetComponent<TAny>();", free);
+            Assert.Contains("return _anyChildren = ((global::UnityEngine.Component)this).GetComponentsInChildren<TAny>(true);", free);
         }
 
         [Fact]
@@ -239,11 +239,11 @@ namespace Sample
             var result = GeneratorRunner.Run(qualified, imported).AssertCompilesCleanly();
             var player = result.Source("Sample.Player.CompoProp.g.cs");
 
-            Assert.Contains("return _first = GetComponent<global::UnityEngine.Rigidbody>();", player);
-            Assert.Contains("return _second = GetComponentInChildren<global::UnityEngine.Rigidbody>(true);", player);
-            Assert.Contains("return _third = GetComponentInParent<global::UnityEngine.Rigidbody>(true);", player);
-            Assert.Contains("return _fourth = GetComponent<global::UnityEngine.Rigidbody>();", player);
-            Assert.Contains("return _body = GetComponent<global::UnityEngine.Rigidbody>();", result.Source("Sample.Enemy.CompoProp.g.cs"));
+            Assert.Contains("return _first = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Rigidbody>();", player);
+            Assert.Contains("return _second = ((global::UnityEngine.Component)this).GetComponentInChildren<global::UnityEngine.Rigidbody>(true);", player);
+            Assert.Contains("return _third = ((global::UnityEngine.Component)this).GetComponentInParent<global::UnityEngine.Rigidbody>(true);", player);
+            Assert.Contains("return _fourth = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Rigidbody>();", player);
+            Assert.Contains("return _body = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Rigidbody>();", result.Source("Sample.Enemy.CompoProp.g.cs"));
         }
 
         [Fact]
@@ -400,8 +400,8 @@ namespace Sample
 }";
             var generated = GeneratorRunner.Run(source).AssertCompilesCleanly().Source("Sample.Player.CompoProp.g.cs");
 
-            Assert.Contains("return _first = GetComponentInChildren<global::UnityEngine.Rigidbody>(true);", generated);
-            Assert.Contains("return _second = GetComponentInChildren<global::UnityEngine.Rigidbody>(true);", generated);
+            Assert.Contains("return _first = ((global::UnityEngine.Component)this).GetComponentInChildren<global::UnityEngine.Rigidbody>(true);", generated);
+            Assert.Contains("return _second = ((global::UnityEngine.Component)this).GetComponentInChildren<global::UnityEngine.Rigidbody>(true);", generated);
         }
 
         [Fact]
@@ -454,7 +454,7 @@ namespace Sample
 }";
             var generated = GeneratorRunner.Run(source).AssertCompilesCleanly().Source("Sample.Player.CompoProp.g.cs");
 
-            Assert.Contains("return @class = GetComponent<global::UnityEngine.Rigidbody>();", generated);
+            Assert.Contains("return @class = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Rigidbody>();", generated);
         }
 
         [Fact]
@@ -483,6 +483,35 @@ namespace Sample
             var result = GeneratorRunner.Run(source).AssertCompilesCleanly();
 
             Assert.DoesNotContain(result.Warnings, warning => warning.Id == "CS0108");
+        }
+
+        [Theory]
+        [InlineData("Camera", new string[0])]
+        [InlineData("Transform", new[] { "CS1061" })]
+        public void Generate_PropertyNamedLikeAType_ShouldReachStaticMembersOnlyWhenThePropertyHasThatType(string fieldType, string[] expectedErrors)
+        {
+            var source = @"
+using AutoComponentProperty;
+using UnityEngine;
+
+namespace Sample
+{
+    public class Camera : MonoBehaviour
+    {
+        public static Camera main;
+    }
+
+    public partial class Player : MonoBehaviour
+    {
+        [CompoProp] private " + fieldType + @" _camera;
+
+        public object Use() => new object[] { Camera, Camera.main };
+    }
+}";
+            var result = GeneratorRunner.Run(source);
+
+            Assert.Empty(result.GeneratorDiagnostics);
+            Assert.Equal(expectedErrors, result.CompileErrors.Select(diagnostic => diagnostic.Id).ToArray());
         }
     }
 }

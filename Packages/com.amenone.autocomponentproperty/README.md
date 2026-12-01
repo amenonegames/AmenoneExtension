@@ -9,7 +9,7 @@ Component のフィールドに属性を付けると、そのコンポーネン�
 Package Manager の「Install package from git URL...」に次を入れる。
 
 ```
-https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.autocomponentproperty#autocomponentproperty/2.0.0
+https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.autocomponentproperty#autocomponentproperty/2.0.1
 ```
 
 入れるだけで、プロジェクトの全アセンブリ（asmdef で分けたアセンブリと、asmdef の無い Assembly-CSharp）でジェネレーターが動く。asmdef に参照を足す必要は無い。
@@ -91,7 +91,7 @@ namespace Sample
             {
                 if (_rigidbody == null)
                 {
-                    return _rigidbody = GetComponent<global::UnityEngine.Rigidbody>();
+                    return _rigidbody = ((global::UnityEngine.Component)this).GetComponent<global::UnityEngine.Rigidbody>();
                 }
 
                 return _rigidbody;
@@ -104,7 +104,7 @@ namespace Sample
             {
                 if (_renderers == null)
                 {
-                    return _renderers = GetComponentsInChildren<global::UnityEngine.Renderer>(true);
+                    return _renderers = ((global::UnityEngine.Component)this).GetComponentsInChildren<global::UnityEngine.Renderer>(true);
                 }
 
                 return _renderers;
@@ -117,10 +117,11 @@ namespace Sample
 - `== null` は Unity の `==` なので、取ったコンポーネントが破棄されていれば、次に読んだ時に取り直す。interface や配列のフィールドは普通の参照の比較になる。
 - 見つからなかった時（`null` が返った時）は、読むたびに取り直す。配列は空の配列が返るので、一度取ったら取り直さない。
 - 入れ子の型は外側の型の partial の宣言で包み、ジェネリックな型は同じ型引数で書く。global 名前空間の型は名前空間なしで書く。
+- 取得のメソッドは `((global::UnityEngine.Component)this).GetComponent<T>()` の形で、`UnityEngine.Component` の物を呼ぶ。型やその基底クラスが `GetComponent<T>()` などを `new` で隠していても、同じ名前の多重定義（引数を足した物など）を持っていても、それは呼ばない。
 - 生成コードの型は全部 `global::` 付きで書き（型引数は `T` のまま）、nullable の注釈（`?`）は付けない。生成ファイルは `#nullable disable` なので、`#nullable enable` の中で `Rigidbody? _rigidbody` と書いても警告は出ない。
-- 生成ファイルの名前（hintName）は `Sample.Player.CompoProp.0123abcd.g.cs` の形。末尾の 8 桁は型の完全名から決まる値で、大文字小文字だけが違う型でもぶつからないようにするため。英数字と `.` `_` `+` `` ` `` `-` 以外の文字（日本語の型名、`@namespace` のようなキーワードの名前の `@` など）は `_` に置き換える。
+- 生成ファイルの名前（hintName）は `Sample.Player.CompoProp.0123abcd.g.cs` の形。末尾の 8 桁は型の完全名から決まる値で、大文字小文字だけが違う型でもぶつかりにくくするため（8 桁のハッシュなので、衝突の可能性は残る）。英数字と `.` `_` `+` `` ` `` `-` 以外の文字（日本語の型名、`@namespace` のようなキーワードの名前の `@` など）は `_` に置き換える。
 - 生成ファイルを見たい時は、アセンブリの `csc.rsp` に `-generatedfilesout:<フォルダ>` を書くと、そのフォルダにファイルとして出る。
-- 生成されたプロパティの名前が型の名前と同じ時（`_camera` → `Camera`）、その型の中で式として `Camera.main` のように型名を書くと、プロパティの方に解決されてコンパイルエラー（CS0176 など）になる。`UnityEngine.Camera.main` と書くか、フィールドの名前を変える。
+- 生成されたプロパティの名前が別の型の名前と同じになり、プロパティの型がその型でない時（`[CompoProp] Transform _camera;` → `Transform Camera`）、その型の中で式として `Camera.main` のように型名を書くと、プロパティの方に解決されてコンパイルエラー（CS1061 など）になる。`UnityEngine.Camera.main` と書くか、フィールドの名前を変える。プロパティの型がその型の時（`[CompoProp] Camera _camera;` → `Camera Camera`）は、C# の規則（名前と型の名前が同じ時は、型の静的メンバーも使える）で `Camera.main` のままでよい。
 
 ## 対応していない形と診断
 
@@ -135,16 +136,17 @@ namespace Sample
 | `ACP005` | 配列のフィールドに、`GetFrom` の組み合わせか `0` を渡した |
 | `ACP006` | フィールド名から先頭の `_` を落とすと、名前にならない（`_`、`_1st` など） |
 | `ACP007` | プロパティの名前がフィールドの名前と同じになる（`Body` → `Body`）。`_body` か `body` にする |
-| `ACP008` | プロパティの名前が、同じ型のメンバー（フィールド・プロパティ・メソッド・入れ子の型）、型自身の名前、型の型引数、基底クラスの見えるメンバーとぶつかる |
+| `ACP008` | プロパティの名前が、同じ型のメンバー（フィールド・プロパティ・メソッド・入れ子の型）、型自身の名前、型の型引数、基底クラスの見えるメンバーとぶつかる。同じ型に、生成する getter と同じ形の `get_<名前>()`（引数が無い。型引数はあってもぶつかる）のメソッドがある時も |
 | `ACP009` | 同じ型の 2 つの `[CompoProp]` のフィールドが、同じプロパティの名前になる（`_body` と `body`）。両方とも生成しない |
 
-`ACP008` の「基底クラスの見えるメンバー」は、その型から使える基底のメンバー（public、protected、同じアセンブリの internal）。private のメンバーや、別アセンブリの internal のメンバーは数えない（隠しても動きが変わらないため）。基底のメンバーを数えるのは、同じ名前のプロパティを足すと、その型の中で基底のメンバーを使っていた所が黙って生成したプロパティを指すようになるため。基底のクラスで生成した private のプロパティも数えないので、基底と派生の両方に `[CompoProp] Rigidbody _rigidbody;` があってもよい。
+`ACP008` の「基底クラスの見えるメンバー」は、その型から使える基底のメンバー（public、protected、同じアセンブリの internal）。private のメンバーや、別アセンブリの internal のメンバーは数えない（隠しても動きが変わらないため）。基底のメンバーを数えるのは、同じ名前のプロパティを足すと、その型の中で基底のメンバーを使っていた所が黙って生成したプロパティを指すようになるため。基底のクラスで生成した private のプロパティも数えないので、基底と派生の両方に `[CompoProp] Rigidbody _rigidbody;` があってもよい。`get_<名前>()` は同じ型の物だけを数える（基底クラスの物は、生成した getter とぶつからない）。
 
 フィールドの型が解決できない時（`using` の書き忘れなど）は、診断を出さずにそのフィールドを飛ばす。エラーはコンパイラーの CS0246 に任せる。
 
 ## 既知の制限
 
 - 属性を `using CP = AutoComponentProperty.CompoPropAttribute;` のような別名で書くと、Roslyn 4.3 の `ForAttributeWithMetadataName` の不具合で、1 つのファイルの中の 2 つ目以降の `[CP]` が、診断なしで生成されない（ジェネレーター無しの最小のコードで確かめた）。別名を使わず、`[CompoProp]`・`[CompoPropAttribute]`・`[AutoComponentProperty.CompoProp]` のどれかで書く。Unity 6000.7.0b1 のコンパイラーでは起きず、1 つのファイルの `[CP]` 3 つが全部生成された。それより古い Unity 6 では確かめていない。
+- 入れ子の型のプロパティの名前が、外側の型の static のメンバー・const・入れ子の型や、外側の型の名前と同じ時、入れ子の型の中でその名前を書くと、生成したプロパティの方が選ばれる。`ACP008` はこれを数えないので、診断は出ない。外側の型の名前から書く（`Outer.Body`）か、フィールドの名前を変える。
 - 型ごとの出力は hintName の順に並べて前回と比べるので、型を追加・削除すると、その型より後ろに並ぶ型の出力も作り直す（IDE などで同じドライバーを使い続ける時の増分の話で、生成される中身は変わらない）。
 
 ## アセンブリと生成先
@@ -179,7 +181,7 @@ namespace Sample
 
 確かめた事:
 
-- `Source~` のテスト（xUnit。Unity の DLL の代わりに `UnityEngine` の `Object`・`Component`・`MonoBehaviour` などのスタブを使う）。生成結果を C# 9 でコンパイルしてエラーが無く、生成ファイルに警告が無い事を、入れ子の型、ジェネリックな型、型引数の型のフィールド、global 名前空間、file-scoped 名前空間（C# 10）、キーワードや日本語の名前、配列、interface、Children / Parent、名前つき引数、属性の書き方（完全修飾、`CompoPropAttribute`）、`#nullable enable`、1 つの宣言の複数の変数、複数のファイルの partial、`InternalsVisibleTo` でつないだ 2 つのアセンブリで確かめた。生成物を読み込んで呼び、取り方・1 回だけ取る事・破棄されたら取り直す事も確かめた。診断ごとのテスト、hintName、生成する属性の `GetFrom` の値がジェネレーターの中の値と同じ事、増分のキャッシュ（1 つの型の編集、フィールドの追加・削除、関係ないファイルの編集、空白・コメントだけの編集、後ろに並ぶ型の追加で、他の型の出力が作り直されない事）。
+- `Source~` のテスト（xUnit。Unity の DLL の代わりに `UnityEngine` の `Object`・`Component`・`MonoBehaviour` などのスタブを使う）。生成結果を C# 9 でコンパイルしてエラーが無く、生成ファイルに警告が無い事を、入れ子の型、ジェネリックな型、型引数の型のフィールド、global 名前空間、file-scoped 名前空間（C# 10）、キーワードや日本語の名前、配列、interface、Children / Parent、名前つき引数、属性の書き方（完全修飾、`CompoPropAttribute`）、`#nullable enable`、1 つの宣言の複数の変数、複数のファイルの partial、`InternalsVisibleTo` でつないだ 2 つのアセンブリで確かめた。生成物を読み込んで呼び、取り方・1 回だけ取る事・破棄されたら取り直す事、取得のメソッドを型の中で `new` で隠した型・基底クラスで隠した型・引数を足した多重定義を持つ型でも `UnityEngine.Component` の物を呼ぶ事も確かめた。診断ごとのテスト、hintName、生成する属性の `GetFrom` の値がジェネレーターの中の値と同じ事、増分のキャッシュ（1 つの型の編集、フィールドの追加・削除、関係ないファイルの編集、空白・コメントだけの編集、後ろに並ぶ型の追加で、他の型の出力が作り直されない事）。
 - Unity 6000.7.0b1（バッチモード）で次を確かめた。
   - このパッケージだけにすると `error CS` は 0 件。元の DLL で出ていた `warning CS0436`（`GetFrom` が、内部を公開している他のアセンブリの同じ名前の型とぶつかる。3 件）も 0 件になった。属性は、プロジェクトの全アセンブリ（116 個）に 1 つずつ生成された。
   - コンパイルが通った形: This / Children / Parent、`from =` の名前つき引数、配列、自作の interface、入れ子の型、ジェネリックな型、global 名前空間、file-scoped 名前空間（C# 10 にした時）、`[SerializeField, CompoProp]`、1 つの宣言の複数の変数、`#nullable enable` の `Rigidbody?`、別の名前空間の同名の型。
@@ -187,6 +189,7 @@ namespace Sample
   - 追加で通った形: キーワードの名前空間と型名（`namespace @namespace.@event` の `@class`）、型引数の型のフィールド（`T` と `T[]`）、日本語の型名とフィールド名。配列への `GetFrom` の組み合わせで `ACP005`、`_1` で `ACP006`、`_dup` と `__dup` で `ACP009`（両方のフィールドに 1 件ずつ）が出た。
   - EditMode のテスト 6 件が通った。足した Rigidbody が返り、2 回読んでも同じ物である事。非アクティブな子の Collider が返る事。親の Canvas が返る事。子の Button が 2 個返る事。`DestroyImmediate` の後に足した新しい物が返る事。見つからなければ null で、後から足すと次に読んだ時に返る事。
   - 元の DLL と両方入れた時に止まる事（上の「元の版からの移り方」）。
+  - 2.0.1 は、このパッケージを `file:` で入れたプロジェクトで確かめた。EditMode のテストは、上の 6 件に、取得のメソッド 6 種類を型の中で `new` で隠した型・基底クラスで隠した型・引数を足した多重定義を持つ型で 6 種類とも足した Rigidbody が返る事（3 件）と、`Camera Camera` のプロパティを持つ型で、取った Camera が返り、`Camera.main` もコンパイルできて呼べる事（1 件）を足した 10 件が通り、`error CS` 0、`warning CS` 0 だった。同じ型の `get_Body()`・`get_Head<T>()`・partial の別の宣言の `get_Hand()` で `ACP008` が 1 件ずつ出て、`error CS` は出なかった。基底クラスに `get_Body()` がある型では診断が出ず、`error CS` 0、`warning CS` 0 で生成された。
 
 確かめていない事:
 

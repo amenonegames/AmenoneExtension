@@ -286,6 +286,108 @@ namespace Sample
             Assert.Empty(result.CompileErrors);
         }
 
+        [Theory]
+        [InlineData("get_Body()", "'Sample.Player.get_Body()'")]
+        [InlineData("get_Body<T>()", "'Sample.Player.get_Body<T>()'")]
+        public void Generate_GetterNamedMethodInSameType_ShouldReportAcp008(string method, string reported)
+        {
+            var source = @"
+using AutoComponentProperty;
+using UnityEngine;
+
+namespace Sample
+{
+    public partial class Player : MonoBehaviour
+    {
+        [CompoProp] private Rigidbody _body;
+
+        private Rigidbody " + method + @" => null;
+    }
+}";
+            var result = GeneratorRunner.Run(source);
+
+            Assert.Equal(new[] { "ACP008" }, result.GeneratorDiagnosticIds);
+            Assert.Contains(reported, result.GeneratorDiagnostics.Single().GetMessage());
+            Assert.Empty(result.CompileErrors);
+        }
+
+        [Fact]
+        public void Generate_GetterNamedMethodInOtherPartialFile_ShouldReportAcp008()
+        {
+            const string first = @"
+using AutoComponentProperty;
+using UnityEngine;
+
+namespace Sample
+{
+    public partial class Player : MonoBehaviour
+    {
+        [CompoProp] private Rigidbody _body;
+    }
+}";
+            const string second = @"
+using UnityEngine;
+
+namespace Sample
+{
+    public partial class Player
+    {
+        private Rigidbody get_Body() => null;
+    }
+}";
+            var result = GeneratorRunner.Run(first, second);
+
+            Assert.Equal(new[] { "ACP008" }, result.GeneratorDiagnosticIds);
+            Assert.Empty(result.CompileErrors);
+        }
+
+        [Fact]
+        public void Generate_GetterNamedMethodWithParameters_ShouldGenerate()
+        {
+            const string source = @"
+using AutoComponentProperty;
+using UnityEngine;
+
+namespace Sample
+{
+    public partial class Player : MonoBehaviour
+    {
+        [CompoProp] private Rigidbody _body;
+
+        private Rigidbody? get_Body(int index) => null;
+
+        public object Use() => Body;
+    }
+}";
+            GeneratorRunner.Run(source).AssertCompilesCleanly();
+        }
+
+        [Fact]
+        public void Generate_GetterNamedMethodInBaseClass_ShouldGenerateWithoutWarnings()
+        {
+            const string source = @"
+using AutoComponentProperty;
+using UnityEngine;
+
+namespace Sample
+{
+    public class Base : MonoBehaviour
+    {
+        public Rigidbody? get_Body() => null;
+    }
+
+    public partial class Player : Base
+    {
+        [CompoProp] private Rigidbody? _body;
+
+        public object Use() => Body;
+    }
+}";
+            var result = GeneratorRunner.Run(source).AssertCompilesCleanly();
+
+            Assert.Empty(result.Warnings);
+        }
+
         [Fact]
         public void Generate_TwoFieldsWithSameProperty_ShouldReportAcp009ForBoth()
         {

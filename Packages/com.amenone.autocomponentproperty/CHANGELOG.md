@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.1] - 2026-12-01
+
+### Fixed
+- 生成コードが `GetComponent<T>()` などをレシーバー無しで呼んでいたため、型やその基底クラスが同じ名前のメソッドを `new` で隠していたり、引数を足した多重定義を持っていたりすると、Unity の物でなくそちらを呼んでいた。`((global::UnityEngine.Component)this).GetComponent<T>()` の形で、6 種類の取得のメソッドを全部 `UnityEngine.Component` の物に固定した。
+- 同じ型（partial の別のファイルを含む）に引数の無い `get_<名前>()` のメソッド（`get_<名前><T>()` を含む）があると、生成した getter とぶつかって `error CS0082` になっていた。`ACP008` を出し、そのフィールドだけ生成しないようにした。基底クラスの `get_<名前>()` はぶつからないので数えない。
+- README の、型名と同じ名前のプロパティができた時の説明を直した。プロパティの型がその型の時（`Camera Camera`）は、`Camera.main` がそのままコンパイルできる。エラーになるのは、別の型のプロパティが型の名前を隠す時。
+- README の hintName の説明を、大文字小文字だけが違う型でも「ぶつからない」から「ぶつかりにくい」に直した（末尾は 8 桁のハッシュなので、衝突の可能性は残る）。
+
 ## [2.0.0] - 2026-11-30
 
 `AutoComponentPropertyForNewerThan2022.2`（`Assets/` に置く DLL `Amenonegames.AutoComponentProperty.dll`）を、このパッケージとして作り直した。属性・`GetFrom`・生成されるプロパティの名前と形は元と同じで、使う側のコードは変えなくてよい。

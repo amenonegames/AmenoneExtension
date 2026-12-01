@@ -1,7 +1,7 @@
 {
   "name": "com.amenone.autocomponentproperty",
   "displayName": "Amenone Auto Component Property",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "unity": "6000.0",
   "description": "A Roslyn source generator that writes, for each field marked [CompoProp] in a Component, a private property that fetches the component with GetComponent (or the Children / Parent variants) on first use and keeps it in the field. It runs for every assembly in the project.",
   "license": "MIT",

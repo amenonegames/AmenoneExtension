@@ -34,7 +34,14 @@ namespace Amenone.AutoComponentProperty
             : isArray ? null
             : GetFrom.This;
 
+        // A cast rather than 'this.': a method the user's type or its base classes declare with 'new', or an overload
+        // they add, would otherwise be called instead of Unity's.
+        private const string UnityComponentReceiver = "((global::UnityEngine.Component)this)";
+
         public static string Call(GetFrom from, bool isArray, string componentType) =>
+            $"{UnityComponentReceiver}.{MethodCall(from, isArray, componentType)}";
+
+        private static string MethodCall(GetFrom from, bool isArray, string componentType) =>
             (from, isArray) switch
             {
                 (GetFrom.Children, false) => $"GetComponentInChildren<{componentType}>(true)",

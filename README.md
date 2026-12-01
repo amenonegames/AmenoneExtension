@@ -43,7 +43,7 @@ https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.
 Component のフィールドに `[CompoProp]` を書くと、そのコンポーネントを `GetComponent`（子や親からも選べます）で最初に使う時に取って持っておくプロパティを生成する Source Generator です。生成先は属性を書いた型と同じアセンブリで、asmdef の参照は増えません。Unity 6 以降が対象です。依存はありません。
 
 ```
-https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.autocomponentproperty#autocomponentproperty/2.0.0
+https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.autocomponentproperty#autocomponentproperty/2.0.1
 ```
 
 ### com.amenone.shadermodules
