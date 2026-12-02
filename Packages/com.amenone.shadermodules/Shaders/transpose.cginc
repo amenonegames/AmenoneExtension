@@ -1,5 +1,11 @@
 #ifndef AMENONE_TRANSPOSE_INCLUEDED
 #define AMENONE_TRANSPOSE_INCLUEDED
+// in: float2 ベクトル  out: float atan2(v.y, v.x) の角度（ラジアン、[-PI, PI]）。ゼロベクトルでは 0
+float vector_angle(float2 v)
+{
+    return atan2(v.y, any(v != 0.0) ? v.x : 1.0);
+}
+
 // uv: [0,1] range, center at (0.5, 0.5)
 // polar.x: radius from center
 // polar.y: angle in radians [-PI, PI]
@@ -8,7 +14,7 @@ float2 uv_to_polar(float2 uv)
 {
     float2 centered = uv - 0.5;
     float r = length(centered);
-    float theta = atan2(centered.y, centered.x);
+    float theta = vector_angle(centered);
     return float2(r, theta);
 }
 
