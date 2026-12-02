@@ -10,8 +10,6 @@ namespace Sandbox
     public class ComputeShaderGetTextureAlphaSample :MonoBehaviour
     {
         private static readonly int Texture1 = Shader.PropertyToID("Texture");
-        private static readonly int Width = Shader.PropertyToID("pixelPerDivW");
-        private static readonly int Height = Shader.PropertyToID("pixelPerDivH");
         private static readonly int ResultTexture = Shader.PropertyToID("ResultTexture");
         private static readonly int DivCount = Shader.PropertyToID("divCount");
         private static readonly int ShrinkBuffer = Shader.PropertyToID("ShrinkBuffer");
@@ -23,10 +21,16 @@ namespace Sandbox
         [SerializeField] private RawImage rawImage;
         private void Start()
         {
-            int pixelPerDivW = texture.width / _divCount; // 分割区画ごとのピクセル数を算出
-            pixelPerDivW = pixelPerDivW - (1 - pixelPerDivW % 2); // 奇数に切り下げ
-            int pixelPerDivH = texture.height / _divCount;
-            pixelPerDivH = pixelPerDivH -  (1 - pixelPerDivH % 2); // 奇数に切り下げ
+            if (!SystemInfo.supportsComputeShaders)
+            {
+                Debug.LogWarning("Compute shaders are not supported on this device.", this);
+                return;
+            }
+            if (texture == null)
+            {
+                Debug.LogWarning("Set a texture to average.", this);
+                return;
+            }
 
             resultTexture = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32);
             resultTexture.filterMode = FilterMode.Point;
@@ -45,8 +49,6 @@ namespace Sandbox
             // shader.SetTexture(expandResult,ShrinkBuffer, shrinkBufferTexture);
 
             // shader.SetTexture(expandResult,ResultTexture,resultTexture);
-            shader.SetInt(Width,pixelPerDivW);
-            shader.SetInt(Height,pixelPerDivH);
             shader.SetInt(DivCount,_divCount);
 
             shader.Dispatch(computeAlphaID, _divCount, _divCount, 1);

@@ -2,6 +2,28 @@
 #define AMENONE_EASE_INCLUEDED
 static const float EASE_PI = 3.14159265358979;
 
+float _ease_pow2(float x)
+{
+    return x * x;
+}
+
+float _ease_pow3(float x)
+{
+    return x * x * x;
+}
+
+float _ease_pow4(float x)
+{
+    float squared = x * x;
+    return squared * squared;
+}
+
+float _ease_pow5(float x)
+{
+    float squared = x * x;
+    return squared * squared * x;
+}
+
 // in: float 進行度t[0,1]  out: float 線形（変換なし）
 float ease_linear(float t)
 {
@@ -41,7 +63,7 @@ float ease_out_quad(float t)
 // in: float 進行度t[0,1]  out: float 二次関数の加減速イージング
 float ease_in_out_quad(float t)
 {
-    return t < 0.5 ? 2.0 * t * t : 1.0 - pow(-2.0 * t + 2.0, 2.0) * 0.5;
+    return t < 0.5 ? 2.0 * t * t : 1.0 - _ease_pow2(-2.0 * t + 2.0) * 0.5;
 }
 
 // in: float 進行度t[0,1]  out: float 三次関数の加速イージング
@@ -53,13 +75,13 @@ float ease_in_cubic(float t)
 // in: float 進行度t[0,1]  out: float 三次関数の減速イージング
 float ease_out_cubic(float t)
 {
-    return 1.0 - pow(1.0 - t, 3.0);
+    return 1.0 - _ease_pow3(1.0 - t);
 }
 
 // in: float 進行度t[0,1]  out: float 三次関数の加減速イージング
 float ease_in_out_cubic(float t)
 {
-    return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) * 0.5;
+    return t < 0.5 ? 4.0 * t * t * t : 1.0 - _ease_pow3(-2.0 * t + 2.0) * 0.5;
 }
 
 // in: float 進行度t[0,1]  out: float 四次関数の加速イージング
@@ -71,13 +93,13 @@ float ease_in_quart(float t)
 // in: float 進行度t[0,1]  out: float 四次関数の減速イージング
 float ease_out_quart(float t)
 {
-    return 1.0 - pow(1.0 - t, 4.0);
+    return 1.0 - _ease_pow4(1.0 - t);
 }
 
 // in: float 進行度t[0,1]  out: float 四次関数の加減速イージング
 float ease_in_out_quart(float t)
 {
-    return t < 0.5 ? 8.0 * t * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 4.0) * 0.5;
+    return t < 0.5 ? 8.0 * t * t * t * t : 1.0 - _ease_pow4(-2.0 * t + 2.0) * 0.5;
 }
 
 // in: float 進行度t[0,1]  out: float 五次関数の加速イージング
@@ -89,13 +111,13 @@ float ease_in_quint(float t)
 // in: float 進行度t[0,1]  out: float 五次関数の減速イージング
 float ease_out_quint(float t)
 {
-    return 1.0 - pow(1.0 - t, 5.0);
+    return 1.0 - _ease_pow5(1.0 - t);
 }
 
 // in: float 進行度t[0,1]  out: float 五次関数の加減速イージング
 float ease_in_out_quint(float t)
 {
-    return t < 0.5 ? 16.0 * t * t * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 5.0) * 0.5;
+    return t < 0.5 ? 16.0 * t * t * t * t * t : 1.0 - _ease_pow5(-2.0 * t + 2.0) * 0.5;
 }
 
 // in: float 進行度t[0,1]  out: float 指数関数の加速イージング
@@ -123,21 +145,21 @@ float ease_in_out_expo(float t)
 // in: float 進行度t[0,1]  out: float 円弧状の加速イージング
 float ease_in_circ(float t)
 {
-    return 1.0 - sqrt(1.0 - t * t);
+    return 1.0 - sqrt(max(1.0 - t * t, 0.0));
 }
 
 // in: float 進行度t[0,1]  out: float 円弧状の減速イージング
 float ease_out_circ(float t)
 {
-    return sqrt(1.0 - (t - 1.0) * (t - 1.0));
+    return sqrt(max(1.0 - (t - 1.0) * (t - 1.0), 0.0));
 }
 
 // in: float 進行度t[0,1]  out: float 円弧状の加減速イージング
 float ease_in_out_circ(float t)
 {
     return t < 0.5
-        ? (1.0 - sqrt(1.0 - pow(2.0 * t, 2.0))) * 0.5
-        : (sqrt(1.0 - pow(-2.0 * t + 2.0, 2.0)) + 1.0) * 0.5;
+        ? (1.0 - sqrt(max(1.0 - (2.0 * t) * (2.0 * t), 0.0))) * 0.5
+        : (sqrt(max(1.0 - (-2.0 * t + 2.0) * (-2.0 * t + 2.0), 0.0)) + 1.0) * 0.5;
 }
 
 // in: float 進行度t[0,1]  out: float 一度引いてから進むbackイージング
@@ -153,7 +175,8 @@ float ease_out_back(float t)
 {
     const float c1 = 1.70158;
     const float c3 = c1 + 1.0;
-    return 1.0 + c3 * pow(t - 1.0, 3.0) + c1 * pow(t - 1.0, 2.0);
+    float u = t - 1.0;
+    return 1.0 + c3 * u * u * u + c1 * u * u;
 }
 
 // in: float 進行度t[0,1]  out: float 両端で反動が付くbackイージング
@@ -162,8 +185,8 @@ float ease_in_out_back(float t)
     const float c1 = 1.70158;
     const float c2 = c1 * 1.525;
     return t < 0.5
-        ? (pow(2.0 * t, 2.0) * ((c2 + 1.0) * 2.0 * t - c2)) * 0.5
-        : (pow(2.0 * t - 2.0, 2.0) * ((c2 + 1.0) * (t * 2.0 - 2.0) + c2) + 2.0) * 0.5;
+        ? ((2.0 * t) * (2.0 * t) * ((c2 + 1.0) * 2.0 * t - c2)) * 0.5
+        : ((2.0 * t - 2.0) * (2.0 * t - 2.0) * ((c2 + 1.0) * (t * 2.0 - 2.0) + c2) + 2.0) * 0.5;
 }
 
 // in: float 進行度t[0,1]  out: float バネのように振動しながら始まるelasticイージング
@@ -238,21 +261,21 @@ float ease_in_out_bounce(float t)
 // in: float 進行度t[0,1], float 傾きの強さ(1=線形,大きいほど鋭い)  out: float 最初が緩やかな冪乗イージング
 float ease_in(float t, float power)
 {
-    return pow(t, power);
+    return pow(max(t, 0.0), power);
 }
 
 // in: float 進行度t[0,1], float 傾きの強さ(1=線形,大きいほど鋭い)  out: float 最後が緩やかな冪乗イージング
 float ease_out(float t, float power)
 {
-    return 1.0 - pow(1.0 - t, power);
+    return 1.0 - pow(max(1.0 - t, 0.0), power);
 }
 
 // in: float 進行度t[0,1], float 傾きの強さ(1=線形,大きいほど鋭い)  out: float 両端が緩やかな冪乗イージング
 float ease_in_out(float t, float power)
 {
     return t < 0.5
-        ? pow(2.0 * t, power) * 0.5
-        : 1.0 - pow(2.0 - 2.0 * t, power) * 0.5;
+        ? pow(max(2.0 * t, 0.0), power) * 0.5
+        : 1.0 - pow(max(2.0 - 2.0 * t, 0.0), power) * 0.5;
 }
 
 // in: float 進行度t[0,1], float 傾きの強さ(1=線形,大きいほど鋭い)  out: float 前半out後半inで中央が緩やかな冪乗イージング
