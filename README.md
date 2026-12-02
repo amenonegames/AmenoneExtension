@@ -59,7 +59,7 @@ https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.
 VContainer + MessagePipe の MVP の構成と、Unity Entities（ECS）をつなぐ部品です。作り直される既定の World に追従する読み書きの口と、値が変わった時だけ発行する System の基底クラス、前回値の部品が入っています。Entities と VContainer が要ります。
 
 ```
-https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.ecsbridge#ecsbridge/0.3.2
+https://github.com/amenonegames/AmenoneExtension.git?path=/Packages/com.amenone.ecsbridge#ecsbridge/0.3.3
 ```
 
 ### com.amenone.architectureguard

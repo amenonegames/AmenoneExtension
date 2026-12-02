@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## [0.3.3] - 2026-12-02
+### Changes
+- DefaultWorldReset: Reset() called while a system in the default world is updating (for example from a synchronous subscriber of a message that a system published) used to remove the world from the player loop and then fail to dispose it, so the world stayed created but was no longer updated. Reset() now restores the player loop as it was before the removal when the disposal throws, so the world keeps being updated, and throws InvalidOperationException that tells to call it outside the system update (the Entities ArgumentException is kept as the inner exception)
+- README: DefaultWorldReset can not be called during a system update, and an example that requests the reset from a subscriber and calls Reset() from ITickable
+
 ## [0.3.2] - 2026-12-01
 ### Changes
 - DefaultWorldSingleton: Read() completes the jobs that write T, and Write() to an existing value completes the jobs that read or write T (EntityManager.CompleteDependencyBeforeRO / CompleteDependencyBeforeRW). Reading or writing right after a system scheduled such a job no longer throws in the editor. As far as the Entities 6.7.0 source reads, 0.3.1 did not complete these jobs in a build without safety checks either; this is not verified in a player

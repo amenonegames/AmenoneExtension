@@ -4,6 +4,7 @@ using Unity.Jobs;
 
 namespace Amenone.EcsBridge.Tests
 {
+    [DisableAutoCreation]
     public partial class TestValueWriteJobSystem : SystemBase
     {
         private ComponentLookup<TestValue> _values;
@@ -34,6 +35,7 @@ namespace Amenone.EcsBridge.Tests
         }
     }
 
+    [DisableAutoCreation]
     public partial class TestValueReadJobSystem : SystemBase
     {
         private ComponentLookup<TestValue> _values;

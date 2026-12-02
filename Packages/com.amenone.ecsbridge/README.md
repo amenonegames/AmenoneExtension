@@ -220,6 +220,35 @@ builder.Register<DefaultWorldReset>(Lifetime.Singleton).As<IDefaultWorldReset>()
 World を作り直すと、System も別のインスタンスになります。`RegisterSystemFromDefaultWorld` で登録したコンテナは古い System を指したままで、新しい System には publisher が入らず、何も発行されません。
 Reset の後は、System を登録した LifetimeScope ごと作り直してください。
 
+System の更新の最中（System が発行したメッセージの同期の購読者の中を含む）には呼べません。`InvalidOperationException` を投げ（中に Entities の `ArgumentException`）、World は作り直さず、PlayerLoop に入ったまま動き続けます。
+購読者の中で作り直したくなった時は、旗を立てるだけにし、更新の外（VContainer の `ITickable` や `IPostTickable` など）で `Reset()` を呼びます。
+
+```csharp
+public sealed class DefaultWorldResetRequest : ITickable
+{
+    private readonly IDefaultWorldReset _reset;
+    private bool _requested;
+
+    public DefaultWorldResetRequest(IDefaultWorldReset reset) => _reset = reset;
+
+    public void Request() => _requested = true;
+
+    public void Tick()
+    {
+        if (!_requested) return;
+
+        _requested = false;
+        _reset.Reset();
+    }
+}
+```
+
+```csharp
+builder.RegisterEntryPoint<DefaultWorldResetRequest>().AsSelf();
+```
+
+購読者は `DefaultWorldResetRequest.Request()` を呼びます。
+
 ### WorldClockDriver
 
 既定の World の時間を、`Time.deltaTime` ではなく `IWorldDeltaTimeSource.DeltaSeconds` で進めます（一時停止や倍速を自分の時計で決める時に使う）。
@@ -248,11 +277,14 @@ Package Manager からこのパッケージの Samples を Import してくだ�
   - 上の表の版での、このパッケージの EditMode テスト（束を VContainer のコンテナから注入して 2 種類を発行する事を含む）と、2 つのサンプルのコンパイル（サンプルのコンパイルは 0.3.1 までに確かめた物です。0.3.2 ではサンプルを取り込んでおらず、サンプルが呼ぶ `Read()` と `Write()` の署名が変わっていない事を見ただけです）
   - `DefaultWorldSingleton` と `DefaultWorldSingletonBuffer` で、シングルトンが無い・2 つ以上ある・enableable の時に、このパッケージの文の `InvalidOperationException` になる事と、System が `T` を読む・書くジョブを積んだ直後の `Read()`・`Write()` が完了後の値を読み書きする事（上の表の版の、Editor の EditMode テスト。Entities の安全チェックは有効）
   - ジョブのテストは、Editor の安全チェックが完了待ちの抜けを例外にする事に頼った、回帰の検知です（0.3.1 のコードでは、この例外で落ちる事を確かめた）
+  - System の更新の最中に `DefaultWorldReset.Reset()` を呼ぶと `InvalidOperationException` になり、既定の World が同じ物のまま、作られたまま、現在の PlayerLoop に残る事と、その後に更新の外で呼べば作り直せる事（上の表の版の、Editor の EditMode テスト。0.3.2 のコードでは、World が PlayerLoop から外れたまま残って落ちる事を確かめた）。上の `DefaultWorldResetRequest` の例は、検証用のプロジェクトでコンパイルが通る事だけを確かめた
+  - 更新の最中の破棄を拒む Entities 6.7.0 の検査（`World.Dispose()`）は、条件付きコンパイルの外にあり、どのビルドでも働きます（ソースを読んだ事実）
   - `DefaultWorldSingleton` などの送る側の部品と `WorldClockDriver` は、0.1.0 を取り込んだ実際のゲームのプロジェクトの Play で、World を作り直した後まで動く事（Unity 6000.7.0b1、Entities 6.7.0、VContainer 1.19.0。上の表の版と同じ。利用側のプロジェクトからの報告による）
   - LifetimeScope を破棄しても、System は破棄済みの publisher を持ち続けます。MessagePipe（上の表のコミット）の破棄済みのブローカーへの `Publish` は、`IPublisher<T>` でも `IBufferedPublisher<T>` でも例外になりません（リポジトリの外の検証用のプロジェクトで、スコープを Dispose してから System を Update する EditMode テストで確かめた。このテストはこのリポジトリには入っていません）
 - 確かめていない事
   - `PublishSystem<TPublisher>` と `LastPublishedValue` / `LastPublished` は、実際のゲームではまだ使われていません（EditMode テストだけ）
   - サンプルの Play モードでの動き、ビルドした実機、Entities 1.x、VContainer 1.19.0 より古い版
   - Entities の安全チェックの無い Player での、このパッケージの動き全般（0 件の `Read()` の例外、2 つ以上の時の例外、ジョブの完了待ち）。Entities 6.7.0 のソースを読んで、件数の確かめと完了待ちが安全チェックによらずこのパッケージのコードで行われる事を確かめただけで、ビルドして動かしてはいません
+  - Player での `DefaultWorldReset.Reset()` の、更新の最中に呼んだ時の動き（Editor の EditMode テストだけ）
 - 制限
   - 既定の World（`World.DefaultGameObjectInjectionWorld`）だけを扱います。名前付きの World や複数の World には対応していません
