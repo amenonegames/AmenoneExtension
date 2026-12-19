@@ -25,7 +25,7 @@
         "nunit.framework.dll",
         "YarnSpinner.dll",
         "YarnSpinner.Compiler.dll",
-        "Yarn.Google.Protobuf.dll"
+        "Google.Protobuf.dll"
     ],
     "autoReferenced": false,
     "defineConstraints": [

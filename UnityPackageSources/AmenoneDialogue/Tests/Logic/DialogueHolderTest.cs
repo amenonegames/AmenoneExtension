@@ -39,6 +39,8 @@ namespace Logic.Tests
             builder.RegisterInstance(new MemoryVariableStore()).As<IVariableStorage>();
             builder.RegisterInstance(new FixedTokenGettable(_dialogueLifetime.Token)).As<ITokenGettable>();
             builder.Register<DialogueFactory>(Lifetime.Singleton).As<IDialogueFactory>();
+            builder.Register<DialogueFunctionLibrary>(Lifetime.Singleton);
+            builder.Register<YarnDialogueStepper>(Lifetime.Singleton);
             builder.Register<DialogueStateHolder>(Lifetime.Singleton).As<IDialogueStateHolder>();
             builder.Register<DialogueHolder>(Lifetime.Singleton).AsSelf();
             _container = builder.Build();
@@ -103,12 +105,26 @@ namespace Logic.Tests
             var holder = _container.Resolve<DialogueHolder>();
             var failures = new List<DialogueFailed>();
             using var failure = CollectFailures(failures);
-            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("."));
+            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("Missing"));
+            holder.Start("Broken");
 
             holder.Continue();
 
-            Assert.That(failures.Count, Is.EqualTo(1), "ノードを選ばずに Continue すると VM が投げる");
+            Assert.That(failures.Count, Is.EqualTo(1), "無いノードへの jump で VM が投げる");
             Assert.That(failures[0].Exception, Is.Not.Null);
+        }
+
+        [Test]
+        public void Continue_BeforeStart_ShouldWarnWithoutPublishingDialogueFailed()
+        {
+            var holder = _container.Resolve<DialogueHolder>();
+            var failures = new List<DialogueFailed>();
+            using var failure = CollectFailures(failures);
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("Continue ignored"));
+
+            Assert.DoesNotThrow(holder.Continue);
+
+            Assert.That(failures, Is.Empty);
         }
 
         [Test]

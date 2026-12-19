@@ -1,23 +1,17 @@
 using System;
 using Cysharp.Threading.Tasks;
 using LogicAbstract;
-using Yarn;
 
 namespace Logic
 {
-    /// <summary>
-    /// Yarn DialogueにCommandとFunctionを登録する実装クラス
-    /// Yarn.Unity.DialogueRunnerのIActionRegistration実装と同等の機能を提供
-    /// CommandはCommandDispatcherに登録され、FunctionはDialogue.Libraryに登録される
-    /// </summary>
     public class ActionRegistration : IActionRegistration
     {
-        private readonly Dialogue _dialogue;
+        private readonly DialogueFunctionLibrary _functions;
         private readonly ICommandStorage _commandDispatcher;
 
-        public ActionRegistration(Dialogue dialogue, ICommandStorage commandDispatcher)
+        public ActionRegistration(DialogueFunctionLibrary functions, ICommandStorage commandDispatcher)
         {
-            _dialogue = dialogue;
+            _functions = functions;
             _commandDispatcher = commandDispatcher;
         }
 
@@ -76,27 +70,27 @@ namespace Logic
         // Function registration methods
         public void AddFunction<TResult>(string functionName, Func<TResult> function)
         {
-            _dialogue.Library.RegisterFunction(functionName, function);
+            _functions.Register(functionName, function);
         }
 
         public void AddFunction<T1, TResult>(string functionName, Func<T1, TResult> function)
         {
-            _dialogue.Library.RegisterFunction(functionName, function);
+            _functions.Register(functionName, function);
         }
 
         public void AddFunction<T1, T2, TResult>(string functionName, Func<T1, T2, TResult> function)
         {
-            _dialogue.Library.RegisterFunction(functionName, function);
+            _functions.Register(functionName, function);
         }
 
         public void AddFunction<T1, T2, T3, TResult>(string functionName, Func<T1, T2, T3, TResult> function)
         {
-            _dialogue.Library.RegisterFunction(functionName, function);
+            _functions.Register(functionName, function);
         }
 
         public void AddFunction<T1, T2, T3, T4, TResult>(string functionName, Func<T1, T2, T3, T4, TResult> function)
         {
-            _dialogue.Library.RegisterFunction(functionName, function);
+            _functions.Register(functionName, function);
         }
 
         // Remove handlers
@@ -107,7 +101,7 @@ namespace Logic
 
         public void RemoveFunction(string functionName)
         {
-            _dialogue.Library.DeregisterFunction(functionName);
+            _functions.Remove(functionName);
         }
     }
 }

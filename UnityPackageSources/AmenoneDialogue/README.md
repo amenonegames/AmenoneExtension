@@ -1,6 +1,6 @@
 # Amenone Dialogue System
 
-版: 2.2.3（`package-version.txt`）。変更の記録は `CHANGELOG.md`。
+版: 3.0.0（`package-version.txt`）。変更の記録は `CHANGELOG.md`。
 
 ## 1. これは何か
 
@@ -12,7 +12,7 @@
 |---|---|---|
 | `Identifier/` | `amenone.dialogue.identifier` | 状態（`DialogueState`）、入力の状態、演出のタグ（`TextVisualizeTag`）の列挙 |
 | `LogicAbstract/` | `amenone.dialogue.logic.abstract` | Logic の口（`IDialogueStartable`、`ICommandStorage`、`IDialogueVariableWriter` ほか）と、層の間で送るメッセージの型 |
-| `Logic/` | `amenone.dialogue.logic` | `Yarn.Dialogue` を持ち、行・選択肢・命令・場面の始まりと終わりをメッセージにして発行する。命令の振り分け（`CommandDispatcher`）、台本の変数、文字の速さ。組み立ては `LogicContainerBuilder` |
+| `Logic/` | `amenone.dialogue.logic` | `Yarn.Dialogue` を持ち（`YarnDialogueStepper`）、行・選択肢・命令・場面の始まりと終わりをメッセージにして発行する。命令の振り分け（`CommandDispatcher`）、台本の変数、文字の速さ。組み立ては `LogicContainerBuilder` |
 | `ViewAbstract/` | `amenone.dialogue.view.abstract` | 表示に渡すデータ（`LineViewContext`、`OptionViewContext`）と、表示の拡張の口（`LineDisplayExtensions`、`IMarkupCharShowAnimator`） |
 | `View/` | `amenone.dialogue.view` | 台詞の表示（`LineView`、TMP）、文字の演出（`Line/CharShowAnimators/`、約 25 種）、選択肢、送り・早送りのボタン。組み立ては `ViewContainerBuilder` |
 | `Presenter/` | `amenone.dialogue.presenter` | メッセージを購読して状態機械を回す（`DialogueState/`）、待っている入力に合わせてボタンを出し入れする（`Input/`） |
@@ -110,7 +110,7 @@ AutoConstructor は 1.0.4 には無く、2.0.0 で要る（`DialogueVariableWrit
 
 | 物 | 置き場所の例 | メモ |
 |---|---|---|
-| Yarn Spinner for Unity（`dev.yarnspinner.unity`） | `Packages/dev.yarnspinner.unity/`（埋め込み） | Asset Store の有償の版。アドオンは要らない |
+| Yarn Spinner for Unity（`dev.yarnspinner.unity`） | `Packages/dev.yarnspinner.unity/`（埋め込み） | 3.3.0 以上（3.0.0 から。3.2 以前では `Logic` がコンパイルできない。2.2.3 までは 3.2.x）。Asset Store の有償の版。アドオンは要らない |
 
 再配布できないので、このパッケージに入れていない。
 
@@ -286,11 +286,11 @@ if (_nodes.NodeExists("Intro")) _dialogue.Start("Intro");
 - 止めて効くのは、View（`ILineDistributable`、`IOptionView` など）と命令の実装が、渡された `CancellationToken` を守る場合だけ。token を受けずに待つ実装は、止めた後も最後まで走る。その間、次の会話の状態の処理は順番を待つ
 - 止まっている時（状態が `DialogueStop` で、`Start` した会話がまだ動き出していない時を除く）の `Stop()` は何もしない。続けて 2 度呼んでも `NodeEnd` は 1 度だけ届く
 - 会話が最後まで進んだ時も `DialogueStop` に戻る。戻してから `NodeEnd` を発行する。次の `Start` の前に `Stop` は要らない
-- 会話の途中で別の `Start` を呼ぶ時は、先に `Stop` を呼ぶ。状態が `DialogueStop` でない時の `Start` は、警告のログを出して何もしない（Yarn のノードも切り替えない）。`NodeEnd` の購読の中からは `Stop` なしで `Start` を呼べる。最後まで進んだ時の `NodeEnd` でも、`Stop()` で止めた時の `NodeEnd` でもよい。その中で呼んだ `Start` は、Yarn の処理から戻った後にノードを切り替えて始める。その間に呼んだ 2 つ目の `Start` は警告のログを出して無視する。その `Start` が失敗した時（無いノードなど）は、例外をログに出して `DialogueFailed` を発行し、`Stop()` を呼んだ側へ例外を投げない
+- 会話の途中で別の `Start` を呼ぶ時は、先に `Stop` を呼ぶ。状態が `DialogueStop` でない時の `Start` は、警告のログを出して何もしない（Yarn のノードも切り替えない）。`NodeEnd` の購読の中からは `Stop` なしで `Start` を呼べる。最後まで進んだ時の `NodeEnd` でも、`Stop()` で止めた時の `NodeEnd` でもよい。その中で呼んだ `Start` は、終わりかけの会話（Yarn の VM の `Start` のタスク）が終わり切った後にノードを切り替えて始める。その間に呼んだ 2 つ目の `Start` は警告のログを出して無視する。その `Start` が失敗した時（無いノードなど）は、例外をログに出して `DialogueFailed` を発行し、`Stop()` を呼んだ側へ例外を投げない
 
 ### 終わりの通知（`NodeEnd`、`LogicAbstract`）
 
-`NodeEnd` は、Yarn の対話全体が終わった時（`<<jump>>` せずに最後の場面が終わった時。`Dialogue.DialogueCompleteHandler`）に 1 度発行される。会話の途中で `Stop()` で止めた時も、Yarn が `DialogueCompleteHandler` を呼ぶので 1 度届く（`DialogueRestartTest` の `Stop_MidDialogue_ShouldPublishNodeEndOnce` が確かめる）。場面ごとの終わりではない。
+`NodeEnd` は、Yarn の対話全体が終わった時（`<<jump>>` せずに最後の場面が終わった時。`IDialogueResponder.HandleDialogueComplete`）に 1 度発行される。会話の途中で `Stop()` で止めた時も、Yarn が `HandleDialogueComplete` を呼ぶので 1 度届く（`DialogueRestartTest` の `Stop_MidDialogue_ShouldPublishNodeEndOnce` が確かめる）。場面ごとの終わりではない。
 
 ```csharp
 public sealed class DialogueEndListener : IInitializable, IDisposable
@@ -346,7 +346,7 @@ public sealed class AutoTextFeeder
 
 旧版（gon のリポジトリで公開していた 1.0.4 と、それより後の公開していない版）は、根のフォルダと各ファイルの GUID が 2.0.0 と同じなので、上書きで入る。ただし旧版を `Assets/AmenoneDialogue/` 以外（`Assets/Scripts/` など）に置いていると、根の直下に増えた物が別の木に置かれる（「2. 入れ方」）。実際のプロジェクトは版がはっきり分かれているとは限らないので、版で分けずに、次のうち自分のプロジェクトに当てはまる物だけを行う。
 
-2.1.x から 2.2.0 へ上げる時は、末尾の「2.1.x から 2.2.0 へ」を行う。旧版から 2.2.0 へ上げる時は、次の手順に加えて、それも行う。
+2.1.x から 2.2.0 へ上げる時は、末尾の「2.1.x から 2.2.0 へ」を行う。旧版から 2.2.0 へ上げる時は、次の手順に加えて、それも行う。2.2.x から 3.0.0 へ上げる時は、末尾の「2.2.x から 3.0.0 へ」を行う。
 
 ### 1. 入れる前に
 
@@ -420,6 +420,17 @@ public sealed class AutoTextFeeder
 - [ ] **Yarn の命令 `set_active` と `destroy`**: 2.2.0 で外した。台本で使っているなら、ゲームの側で同じ名前の命令を登録する（「6. ゲーム側からの拡張点」の「命令の登録」）。引数の型を `GameObject` にすると、台本に書いた名前で `GameObject.Find` した物が渡る
 - [ ] `.unitypackage` を上書きで入れる。`amenone.dialogue.view.abstract` の asmdef から `com.amenone.vcontainerextensions` の参照が外れる
 
+### 2.2.x から 3.0.0 へ
+
+3.0.0 は Yarn Spinner 3.3 の VM（行・選択肢・命令を `await` で待ち、終わると自分で進む）に合わせた版で、Yarn Spinner 3.3.0 以上が要る。状態機械、View、発行するメッセージの型と順序、`LogicAbstract` と `Root.Abstract` の口（`IDialogueStartable`、`IDialogueContinuable`、`IDialogueOptionSelectedNotifier`、`IDialogueNodeLookup`、`IActionRegistration`、`ICommandStorage`）は変えていない。
+
+- [ ] **Yarn Spinner**: `dev.yarnspinner.unity` を 3.3.0 以上に上げてから入れる。3.2 以前のままだと `Logic` がコンパイルできない
+- [ ] `.unitypackage` を上書きで入れる。`Logic/` に `YarnDialogueStepper.cs` と `DialogueFunctionLibrary.cs` が増える。`LogicContainerBuilder` を使っていれば、登録の追加は要らない
+- [ ] **ライブラリの Logic を自分で組み立てている時**（`LogicContainerBuilder` を使わずに `DialogueHolder` を登録している時）: `YarnDialogueStepper` と `DialogueFunctionLibrary` を Singleton で登録する。`DialogueHolder` のコンストラクタは `IDialogueFactory` の代わりに `YarnDialogueStepper` を受ける
+- [ ] **`IDialogueFactory.Create()` を自分で呼んでいる時**: 返す `Yarn.Dialogue` は、メッセージを発行しなくなった（`Responder` を持たない）。行・選択肢・命令のメッセージは `YarnDialogueStepper` が発行する
+- [ ] **台本の関数**: Yarn Spinner 3.3 からは、宣言の無い関数はコンパイルエラーになる（「8. 既知の制限と未確認の事」）。Yarn のプロジェクトを開き直して、エラーが出ていないかを見る
+- [ ] **`Continue` の呼び方**: 状態が合わない `Continue`（台詞・選択肢・命令を待っていない時、選択肢を選ばずに呼んだ時）は、2.2.3 では Yarn の例外になり `DialogueFailed` が届いた。3.0.0 は警告のログを出して何もしない。出していない選択肢の ID を `NotifyOptionSelected` に渡した時も、2.2.3 は呼んだ側へ例外が出たが、3.0.0 は警告を出して無視する
+
 ## 8. 既知の制限と未確認の事
 
 - IL2CPP ビルドで MessagePipe のブローカーが生成できるか（AOT）は未確認
@@ -429,7 +440,9 @@ public sealed class AutoTextFeeder
   - キャンセルの継続（`await` の続き、`token.Register` の処理）は、スコープの `Dispose` の中で同期で走る
   - View のスコープだけを先に破棄して Presenter のスコープを残した時は、token はキャンセルされず、実行中の処理は止まらない。View を破棄する時は Presenter のスコープも一緒に破棄する
 - 選択肢を出して選ぶ流れは、実際のゲームのプロジェクトの Play モードで、出て、選べて、選んだ先へ進む事を確かめた（2.0.0）。EditMode のテストは、選択肢のメッセージが届く所までを見ている
-- 台本の関数（`<<if f() >= 2>>` のような読み出し）を登録する `IActionRegistration.AddFunction` は、`ActionRegistration` が要る `Yarn.Dialogue` がコンテナに登録されていないので、解決できない
+- 台本の関数（`<<if f() >= 2>>` のような読み出し）は、`IActionRegistration.AddFunction` で登録する。Yarn Spinner 3.3 からは、コンパイラーが知らない関数を台本で使うとコンパイルエラーになる（3.3 より前に作った `.yarnproject` では警告。Yarn Spinner for Unity 3.3.0 の CHANGELOG）。`AddFunction` で実行時に登録しただけの関数が、Yarn のプロジェクトのコンパイルで宣言済みと見なされるかは確かめていない。ライブラリのテストは、コンパイルの時に関数の宣言（`Yarn.Compiler.Declaration`）を渡して確かめている
+- 組み込みの関数のうち `visited` と `visited_count` は、Yarn 3.3 では対話を動かす側が答える決まりで、ライブラリ（`YarnDialogueStepper`）が答える。`round` などの標準の関数は Yarn の VM が答える
+- 会話を進める合図（`Continue`、`Stop`、スコープの破棄）は、Unity のメインスレッドから、Unity の `SynchronizationContext` のままで呼ぶ。Yarn 3.3 の VM は合図を `await` で待ち、その続きは、合図を出した時の `SynchronizationContext` が VM の待ち始めた時と同じなら、呼び出しの中で同期に走る。違うと（別のスレッド、`CancellationToken.Register` の処理の中など）、続きは次のフレームに回り、次のメッセージの発行が 1 フレーム遅れる
 - 話し手の名前（`LineViewContext.SpeakerName`）はいつも空。Yarn の `名前: 台詞` の書き方は、名前が台詞の中に混ざって出る
 - 台詞の文を ID で引く所（`ILineProvider`）と文字の解釈（`LineTextParser`）は Presenter の実装の側（`amenone.dialogue.adapter`）にあり、状態機械を通さずに台詞を 1 行だけ出す使い方には、抽象に出す直しが要る
 - 状態機械は「送りを待つ」前提で、自動送りは無い
@@ -451,7 +464,7 @@ public sealed class AutoTextFeeder
 - `.unitypackage` の作り方（Python 3.10 以上の標準ライブラリだけ。Unity は要らない）:
 
   ```sh
-  python Tools/build_unitypackage.py --source UnityPackageSources/AmenoneDialogue --root Assets/AmenoneDialogue --output Build/AmenoneDialogue-2.2.3.unitypackage
+  python Tools/build_unitypackage.py --source UnityPackageSources/AmenoneDialogue --root Assets/AmenoneDialogue --output Build/AmenoneDialogue-3.0.0.unitypackage
   ```
 
   - `.meta` の無いファイル、対応するファイルの無い `.meta`、GUID の重複があると、エラーで止まる
@@ -474,6 +487,8 @@ public sealed class AutoTextFeeder
   3. タグ `dialogue/<版>` を打ち、GitHub の Releases に `.unitypackage` を添付する
 
 ## 10. 確かめた構成
+
+3.0.0 は、Unity 6000.7.0f1 と Yarn Spinner 3.3.2 のプロジェクトで、バッチモードで、コンパイルの `error CS` 0 と、EditMode テスト 166 件（Logic 89、通知 69、View 8）が全件通る事を確かめた。2.2.3 のフォルダを `.meta` ごと消してから `.unitypackage` を `-importPackage` で入れ、342 ファイルの全部が `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、`error CS` 0、`warning CS` 0 で、同じ 166 件が全件通る事も確かめた。この段落を書いた後に変えたのは、この段落だけ。Play モード、Player のビルド、2.2.3 のファイルを残したまま上書きで入れる形は確かめていない。
 
 2.0.0 で、次の組み合わせで確かめた（Play モードの確かめ以外はバッチモード）。2.0.1 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 43 件（Logic 11、通知 30、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.0.1 で足した 8 件のうち 4 件は、2.0.0 の `DialogueStateQueue` では落ちる。2.0.2 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 93 件（Logic 29、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.0.2 で足した `DialogueStateHandlerCancellationTest` の 3 件は、2.0.1 の `DialogueStateHandlerBase` では落ちる。`DialogueStateQueue` の「順番が来た時に token がキャンセル済みなら実行しない」確かめと、`CommandDispatcher` の「命令の後に token を確かめる」行を外した写しでは、Logic と通知のテスト 91 件のうち 8 件が落ちる。2.0.2 の `.unitypackage` を、依存だけを入れたプロジェクトに `-importPackage` で入れ、全ファイルが `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、`error CS` 0 で、同じ 93 件と 11 件が全件通る事も確かめた。2.1.0 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。2.1.0 で足した `DialogueHolderTest` の 3 件のうち、VM が例外を出す時の 2 件は、`DialogueHolder.Continue` の `try`/`catch` を外した写しでは落ちる。2.1.1 は、同じ組み合わせで、コンパイルの `error CS` 0 と、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通る事を確かめた。コンパイルの後の `ProjectSettings/Packages/dev.yarnspinner/amenone.dialogue.logic-generated.ysls.json` は、2.1.0 では `wait`（`containsErrors: true`）・`log`・`set_active`・`destroy` を載せ、2.1.1 では `wait` を載せない（`log`・`set_active`・`destroy` は同じ）。`amenone.dialogue.logic.tests-generated.ysls.json` は、2.1.0 と同じく 2.1.1 でも作られる。2.2.0 は、`com.amenone.vcontainerextensions` を外し、`com.amenone.nullobjectgenerator` 2.0.1（git の URL、タグ `nullobjectgenerator/2.0.1`）と `com.amenone.autocomponentproperty` 2.0.0 を入れ、元の AutoComponentProperty の DLL を置かない組み合わせで確かめた。依存だけを入れたプロジェクトに `.unitypackage` を `-importPackage` で入れ、全ファイルが `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、コンパイルの `error CS` 0、パスに `AmenoneDialogue` を含む警告 0 で、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通った。2.1.1 で出ていたコンパイルの警告（CS8632 3 件、CS4014 2 件、YS1011 7 件）は 0 件になった。元の DLL で出ていた `warning CS0436`（`CompoPropAttribute.cs` の中の `GetFrom` が、`YarnSpinner.Unity` の同じ名前の型とぶつかる。3 件）も 0 件になった。元の DLL を `Assets/` に置いたまま `com.amenone.autocomponentproperty` を足すと、`AutoComponentProperty.Attributes.g.cs` の `error CS0101`（`'CompoPropAttribute'` / `'GetFrom'` の二重定義）、`error CS0111`、`error CS0579` でコンパイルが止まった。`[CompoProp]` を使っていない Unity のパッケージのアセンブリでも止まった。コンパイルの後の `amenone.dialogue.logic-generated.ysls.json` に載る命令は `log` だけになった（2.1.1 は `log`・`set_active`・`destroy`）。次の確かめは、`com.amenone.autocomponentproperty` を入れる前の組み合わせ（`com.amenone.nullobjectgenerator` 2.0.1 を入れ、元の AutoComponentProperty の DLL を `Assets/` に置いた状態）で行った。`ITextFeedButtonActivatableAsNullObj` と `ITextFastForwardButtonActivatableAsNullObj` が `amenone.dialogue.view.abstract` の中に生成され、両方を `new` する確認用のスクリプトを置いた `Assembly-CSharp` もコンパイルが通った。`com.amenone.nullobjectgenerator` を入れずに取り込むと、`IContinueActivatable.cs` だけが `error CS0246` になった。上書きで入れる形も確かめた。2.1.1 を `com.amenone.vcontainerextensions`（コミット `1ec3f55`）と入れたプロジェクト（`error CS` 0。2.1.1 でも両方の `*AsNullObj` が `ViewAbstract` の名前空間に生成され、同じ確認用のスクリプトが通った）で、manifest から `com.amenone.vcontainerextensions` を外して `com.amenone.nullobjectgenerator` を足し、2.2.0 を `-importPackage` で入れた。`amenone.dialogue.view.abstract` の asmdef から参照が外れ、全ファイルが 2.2.0 の物と同じになり、`error CS` 0 で、同じ 96 件と 11 件が全件通った。`com.amenone.vcontainerextensions` のコミット `1ec3f55`（0.1.4）と `com.amenone.nullobjectgenerator` 2.0.1 を一緒に入れると、`amenone.VcontainerExtensions` のコンパイルが、古い DLL の生成物（`NullObjAttribute.cs`）の `error CS0101`（`The namespace 'NullObjectGenerator' already contains a definition for 'InterfaceToNullObjAttribute'` など 3 種）、`error CS0111`（2 種）、`error CS0579`（`Duplicate 'AttributeUsage' attribute`）で止まった。`vcontainerextensions/0.2.0` と一緒に入れた時は `error CS` 0 だった。2.2.1 は、`com.amenone.nullobjectgenerator` 2.0.2（タグ `nullobjectgenerator/2.0.2`）と `com.amenone.autocomponentproperty` 2.0.0（タグ `autocomponentproperty/2.0.0`）を、どちらも git の URL で入れた組み合わせで確かめた。`.unitypackage` を `-importPackage` で入れ、全ファイルが `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、コンパイルの `error CS` 0、パスに `AmenoneDialogue` を含む警告 0 で、EditMode テスト 96 件（Logic 32、通知 62、View 2）と csharpextension のテスト 11 件が全件通った。2.2.1 の確かめの後に 2.2.1 で変えたのは、README のこの段落と下の一覧だけ。2.2.2 は、2.2.1 と同じ組み合わせ（Unity 6000.7.0b1。`com.amenone.nullobjectgenerator` 2.0.2 と `com.amenone.autocomponentproperty` 2.0.0 は git の URL から解決）で確かめた。`.unitypackage` を `-importPackage` で入れ、338 ファイルの全部が `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、コンパイルの `error CS` 0、`warning CS` 0 で、EditMode テスト 131 件（Logic 54、通知 69、View 8）と csharpextension のテスト 11 件が全件通った。2.2.2 では、Player のビルド、Play モード、実機での動作は確かめていない。2.2.3 は、`com.amenone.autocomponentproperty` を 2.0.1（タグ `autocomponentproperty/2.0.1`）に変え、ほかは 2.2.2 と同じ組み合わせ（`com.amenone.nullobjectgenerator` 2.0.2 と `com.amenone.autocomponentproperty` 2.0.1 は git の URL から解決）で確かめた。2.2.2 を入れたプロジェクトで manifest の `com.amenone.autocomponentproperty` の行のタグを書き換えると、`packages-lock.json` の解決先はタグ `autocomponentproperty/2.0.1` のコミット `3270820` になった。2.2.2 のフォルダを `.meta` ごと消してから `.unitypackage` を `-importPackage` で入れ、338 ファイルの全部が `Assets/AmenoneDialogue/` に `.meta` を含めてバイト単位で同じに展開され、コンパイルの `error CS` 0、パスに `AmenoneDialogue` を含む警告 0 で、EditMode テスト 131 件（Logic 54、通知 69、View 8）と csharpextension のテスト 11 件が全件通った。`LineView` と `OptionViewBase` の生成コードは、コンパイラの `-generatedfilesout` で書き出すと、`((global::UnityEngine.Component)this).GetComponent<global::TMPro.TMP_Text>()` と `((global::UnityEngine.Component)this).GetComponentInChildren<global::TMPro.TMP_Text>(true)` の形になっていた。この段落と下の一覧を書いた後の木から `.unitypackage` を作り直し、入れ直しても全ファイルがバイト単位で同じに展開される事を確かめた。2.2.3 では、2.2.2 のファイルを残したまま manifest の行だけを書き換える形、Player のビルド、Play モード、実機での動作は確かめていない。
 

@@ -21,6 +21,8 @@ namespace Logic
 
             builder.RegisterComponent(yarnProject);
             builder.Register<DialogueFactory>(Lifetime.Singleton).As<IDialogueFactory>();
+            builder.Register<DialogueFunctionLibrary>(Lifetime.Singleton);
+            builder.Register<YarnDialogueStepper>(Lifetime.Singleton);
 
             builder.Register<DialogueHolder>(Lifetime.Singleton).AsImplementedInterfaces().AsSelf();
             builder.Register<VariableStorage>(Lifetime.Scoped).As<IVariableStorage>();
