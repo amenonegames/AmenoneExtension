@@ -6,6 +6,7 @@ namespace Amenone.ArchitectureGuard.Analyzers
         public const string UnityMonoBehaviour = "UnityEngine.MonoBehaviour";
         public const string AllowUnityTimeAttribute = "Amenone.ArchitectureGuard.AllowUnityTimeAttribute";
         public const string AllowUnityMessageAttribute = "Amenone.ArchitectureGuard.AllowUnityMessageAttribute";
+        public const string AllowEntryPointAttribute = "Amenone.ArchitectureGuard.AllowEntryPointAttribute";
         public const string SuppressMessageAttribute = "System.Diagnostics.CodeAnalysis.SuppressMessageAttribute";
         public const string EntityQuery = "Unity.Entities.EntityQuery";
         public const string SystemBase = "Unity.Entities.SystemBase";
@@ -31,6 +32,21 @@ namespace Amenone.ArchitectureGuard.Analyzers
             "MessagePipe.IBufferedAsyncPublisher`1",
             "MessagePipe.IPublisher`2",
             "MessagePipe.IAsyncPublisher`2",
+        };
+
+        public static readonly string[] VContainerEntryPoints =
+        {
+            "VContainer.Unity.IInitializable",
+            "VContainer.Unity.IPostInitializable",
+            "VContainer.Unity.IStartable",
+            "VContainer.Unity.IPostStartable",
+            "VContainer.Unity.IAsyncStartable",
+            "VContainer.Unity.IFixedTickable",
+            "VContainer.Unity.IPostFixedTickable",
+            "VContainer.Unity.ITickable",
+            "VContainer.Unity.IPostTickable",
+            "VContainer.Unity.ILateTickable",
+            "VContainer.Unity.IPostLateTickable",
         };
     }
 }

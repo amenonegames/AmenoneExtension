@@ -48,7 +48,7 @@ namespace Amenone.ArchitectureGuard.Analyzers
         public static readonly DiagnosticDescriptor DiagnosticSuppression = new DiagnosticDescriptor(
             id: "AG0005",
             title: "ArchitectureGuard の診断を抑制している",
-            messageFormat: "{0} は ArchitectureGuard の診断を抑制しています。#pragma と [SuppressMessage] による抑制は認めていません。抑制をやめて、診断が指す箇所を直してください。決まりの例外にするなら、許可の属性がある AG0001〜AG0003 は [AllowUnityTime(\"理由\")] か [AllowUnityMessage(\"理由\")] を付けて理由を書き、属性の無い AG0006〜AG0008 はアセンブリ単位のルールセットで外して、理由をルールセットのコメントに書いてください。",
+            messageFormat: "{0} は ArchitectureGuard の診断を抑制しています。#pragma と [SuppressMessage] による抑制は認めていません。抑制をやめて、診断が指す箇所を直してください。決まりの例外にするなら、許可の属性がある AG0001〜AG0003 と AG0009 は [AllowUnityTime(\"理由\")]、[AllowUnityMessage(\"理由\")]、[AllowEntryPoint(\"理由\")] のうち規則に合う物を付けて理由を書き、属性の無い AG0006〜AG0008 はアセンブリ単位のルールセットで外して、理由をルールセットのコメントに書いてください。",
             category: Category,
             defaultSeverity: DefaultSeverity,
             isEnabledByDefault: true,
@@ -78,6 +78,14 @@ namespace Amenone.ArchitectureGuard.Analyzers
             defaultSeverity: DefaultSeverity,
             isEnabledByDefault: true);
 
+        public static readonly DiagnosticDescriptor EntryPointOutsidePresenter = new DiagnosticDescriptor(
+            id: "AG0009",
+            title: "Presenter 以外のアセンブリの型が VContainer のエントリーポイントを実装している",
+            messageFormat: "アセンブリ {0} の {1} が VContainer のエントリーポイント {2} を実装しています。起動や毎フレームの処理を VContainer から始めてよいのは Presenter のアセンブリ（名前を区切り文字で分けた 1 つが presenter か presenters のもの）の型だけです。始まりが Presenter に集まっていれば、何がいつ動き出すかを Presenter だけ読めば追えます。他の層の初期化や毎フレームの処理は、その層の interface のメソッドにして、Presenter のエントリーポイントから呼んでください。時計を進める入口など、Presenter の外でなければ成り立たない場合は、この型に [AllowEntryPoint(\"理由\")] を付けて理由を書いてください。",
+            category: Category,
+            defaultSeverity: DefaultSeverity,
+            isEnabledByDefault: true);
+
         private static readonly ImmutableHashSet<string> Ids = new[]
             {
                 ScaledTimeUsage,
@@ -88,6 +96,7 @@ namespace Amenone.ArchitectureGuard.Analyzers
                 EntityQueryCreationInUpdate,
                 MessageSubscriberOutsidePresenter,
                 PublishingSystemOutsidePublishSystem,
+                EntryPointOutsidePresenter,
             }
             .Select(descriptor => descriptor.Id)
             .ToImmutableHashSet(StringComparer.Ordinal);

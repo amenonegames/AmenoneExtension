@@ -23,7 +23,8 @@ namespace Amenone.ArchitectureGuard.Analyzers.Tests
             new SuppressionAnalyzer(),
             new EntityQueryCreationAnalyzer(),
             new MessageSubscriberAnalyzer(),
-            new PublishingSystemAnalyzer());
+            new PublishingSystemAnalyzer(),
+            new EntryPointAnalyzer());
 
         private static readonly CSharpParseOptions ParseOptions = new CSharpParseOptions(LanguageVersion.Latest);
 

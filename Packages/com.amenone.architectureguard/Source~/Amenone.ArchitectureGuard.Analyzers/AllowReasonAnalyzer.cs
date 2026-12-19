@@ -26,6 +26,7 @@ namespace Amenone.ArchitectureGuard.Analyzers
                 {
                     context.Compilation.GetTypeByMetadataName(MetadataNames.AllowUnityTimeAttribute),
                     context.Compilation.GetTypeByMetadataName(MetadataNames.AllowUnityMessageAttribute),
+                    context.Compilation.GetTypeByMetadataName(MetadataNames.AllowEntryPointAttribute),
                 }
                 .OfType<INamedTypeSymbol>()
                 .ToArray();

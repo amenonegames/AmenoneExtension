@@ -17,12 +17,12 @@ namespace Amenone.ArchitectureGuard.Analyzers.Tests
             File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "AgentGuide", "AGENT_GUIDE.md")));
 
         [Fact]
-        public void DescriptorIds_ShouldBeEightDistinctIds()
+        public void DescriptorIds_ShouldBeNineDistinctIds()
         {
             var ids = DescriptorIds();
 
             Assert.NotEmpty(ids);
-            Assert.Equal(8, ids.Length);
+            Assert.Equal(9, ids.Length);
             Assert.Equal(ids.Length, ids.Distinct().Count());
         }
 

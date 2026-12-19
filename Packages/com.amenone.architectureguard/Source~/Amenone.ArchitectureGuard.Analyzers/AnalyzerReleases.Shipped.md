@@ -26,3 +26,11 @@ AG0007 | Amenone.ArchitectureGuard | Warning | MessageSubscriberAnalyzer
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 AG0008 | Amenone.ArchitectureGuard | Warning | PublishingSystemAnalyzer
+
+## Release 0.4.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+AG0009 | Amenone.ArchitectureGuard | Warning | EntryPointAnalyzer

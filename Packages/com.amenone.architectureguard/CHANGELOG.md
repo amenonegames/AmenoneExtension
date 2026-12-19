@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0] - 2026-12-19
+### Added
+- AG0009: Presenter のアセンブリ以外で、VContainer のエントリーポイントの interface（`VContainer.Unity` の `IInitializable`、`IPostInitializable`、`IStartable`、`IPostStartable`、`IAsyncStartable`、`IFixedTickable`、`IPostFixedTickable`、`ITickable`、`IPostTickable`、`ILateTickable`、`IPostLateTickable`、およびそれらを継ぐ自前の interface）を基底の並びに書いたクラスと構造体に出す。診断は interface ごとに 1 件、基底の並びのその interface の位置。Presenter とテストのアセンブリの判定は AG0007 と同じ。エントリーポイントの interface が見つからないアセンブリでは何もしない。`IDisposable` は対象外
+- `[AllowEntryPoint("理由")]`: クラスと構造体に付け、その型の AG0009 を許可する。派生の型と入れ子の型には効かない
+### Changes
+- **上げると既存のコードに新しく警告が出る。** Presenter 以外のアセンブリで `IStartable` や `ITickable` などを実装している型に AG0009 が出る。処理を Presenter のエントリーポイントから呼ぶように直すか、`[AllowEntryPoint("理由")]` を付けるか、`<アセンブリ名>.ruleset` で AG0009 を `Action="None"` にする。`#pragma warning disable AG0009` は AG0005 になる
+- AG0004: 理由の検査の対象に `[AllowEntryPoint]` を足した
+- AG0005: 対象の ID に AG0009 を足した。診断文の、許可の属性がある規則の列挙に AG0009 と `[AllowEntryPoint]` を足した
+- `AGENT_GUIDE.md`: 3 章の手順 4 と 7、6 章（Presenter だけがエントリーポイントを実装する事、`[AllowEntryPoint]` を付けてよい所）、7 章の時計の入口、8 章の「代わりに…から呼ぶ」の文、9 章の一覧と ruleset の列挙を AG0009 に合わせた
+- README の入れ方: URL の末尾のタグを `#architectureguard/0.4.0` にした
+
 ## [0.3.3] - 2026-12-01
 ### Changes
 - **パッチ版だが、上げると既存のコードに新しく警告が出る事がある。** 次の 2 つで、どちらも既定の重大度は Warning。ルールセットなどで警告をエラーにしているプロジェクトでは、ビルドが止まる事がある

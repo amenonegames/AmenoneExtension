@@ -50,10 +50,10 @@ VContainer（DI）と MessagePipe（通知）で組む MVP のレイヤード構
 1. 足す型の役割を上の表で引き、置くアセンブリを決める。
 2. 相手の層に要る interface やメッセージが無ければ、抽象の側に足す。asmdef の参照を足して層を飛び越えない。（検査なし）
 3. 既存のアセンブリに収まらない時や、参照の向きが崩れる時は、細かいアセンブリを新しく切る。新しいアセンブリにも抽象と実装を分ける決まりを当てはめる。（検査なし）
-4. Presenter のアセンブリは、名前を `.` `-` `_` で区切った 1 つを `Presenter` にする。テストのアセンブリは 1 つを `Tests` にする。どちらの判定も大文字小文字を区別せず、区切った 1 つが `presenter` / `presenters`、`test` / `tests` のどれでも通る。AG0007 は Presenter を名前で、テストを名前か `UnityEngine.TestRunner` の参照で見分ける。AG0007 と AG0008 はテストのアセンブリを見ない。（AG0007、AG0008）
+4. Presenter のアセンブリは、名前を `.` `-` `_` で区切った 1 つを `Presenter` にする。テストのアセンブリは 1 つを `Tests` にする。どちらの判定も大文字小文字を区別せず、区切った 1 つが `presenter` / `presenters`、`test` / `tests` のどれでも通る。AG0007 と AG0009 は Presenter を名前で、テストを名前か `UnityEngine.TestRunner` の参照で見分ける。AG0007〜AG0009 はテストのアセンブリを見ない。（AG0007〜AG0009）
 5. 新しい asmdef には `amenone.architectureguard` の参照を足す。テスト、Editor、値だけの層は除く。検査したいアセンブリは、間接の参照に頼らず参照を足す。（検査なし）
 6. 参照を足さないアセンブリ（テストや Editor を含む）も、参照を足したアセンブリを参照していれば規則が当たる。当てたくない時は 9 章の末尾に従う。（検査なし）
-7. 実装を、そのアセンブリの登録の 1 か所に登録する（6 章）。層をまたぐ通知が要る時は 5 章に従う。
+7. 実装を、そのアセンブリの登録の 1 か所に登録する（6 章）。層をまたぐ通知が要る時は 5 章に、起動や毎フレームの処理が要る時は 6 章のエントリーポイントの決まりに従う。
 
 ## 4. MVP の役割分担
 
@@ -96,11 +96,13 @@ public sealed class ItemPurchasedRelay : IInitializable, IDisposable
 
 ## 6. DI とスコープ
 
-この章は検査なし。
+この章は、エントリーポイントの決まりの他は検査なし。
 
 - 実装のアセンブリは、自分の登録をまとめる `LifetimeScope`（ContainerBuilder）を 1 つ持つ。そのアセンブリの登録はそこにだけ書く。
 - スコープの親子の順を決めて、プロジェクトの `AGENTS.md` に書く。引かれる側ほど親に置く。子のスコープは親の登録を引けるが、親は子の登録を見られない。
-- 組み立ての後に要る処理（登録口への登録など）は、`RegisterBuildCallback` かエントリーポイント（`IInitializable` など）で行う。
+- 組み立ての後に要る処理（登録口への登録など）は、`RegisterBuildCallback` か、Presenter のエントリーポイント（`IInitializable` など）で行う。
+- VContainer のエントリーポイント（`VContainer.Unity` の `IInitializable` / `IPostInitializable` / `IStartable` / `IPostStartable` / `IAsyncStartable` と、`ITickable` などの Tick 系）を実装してよいのは、Presenter のアセンブリの型だけ。Presenter 自身は実装してよい。他の層の初期化や毎フレームの処理は、その層の抽象の interface のメソッドにして、Presenter のエントリーポイントから呼ぶ。何がいつ動き出すかを Presenter だけ読めば追える。`IDisposable` と ECS の System（エントリーポイントの interface を実装しない）は対象外。（AG0009）
+- 時計を進める入口など、Presenter の外でなければ成り立たない型だけ、その型に `[AllowEntryPoint("理由")]` を付ける。属性はその型だけに効き、派生の型や入れ子の型には効かない。基底の型が実装したエントリーポイントは基底の宣言で 1 度だけ出る。（AG0009）
 
 ## 7. 時間
 
@@ -110,7 +112,7 @@ public sealed class ItemPurchasedRelay : IInitializable, IDisposable
 - `Time.timeScale` などの `Time` のプロパティに代入しない。止める・遅くするは時計の側で行う。`Time.timeScale` はゲーム全体に効くので、一部だけを止められない。（AG0001）
 - 止めたい単位ごとに時計を分ける（例: ゲーム内の時計と UI の時計）。止める側は、自分が止めた分を自分で戻す。（検査なし）
 - 実時間（`Time.unscaledDeltaTime` など）を読むのは、時計を進める入口と処理時間の計測だけ。そこに `[AllowUnityTime("理由")]` を付ける。（AG0002）
-- 時計を進める入口は 1 つにする。（検査なし）
+- 時計を進める入口は 1 つにする。入口を VContainer の `ITickable` などで動かし Presenter の外に置くなら、その型に `[AllowEntryPoint("理由")]` も付ける。（入口を 1 つにするのは検査なし。エントリーポイントは AG0009）
 - 演出（トゥイーン）や待ちには、時計か、時計が出すスケジューラーや時間の元を渡す。外のライブラリが既定で `Time` を読む所は検査されない。（検査なし）
 - ECS の System の中では `SystemAPI.Time.DeltaTime` を使う。World の時間は、ecsbridge の `WorldClockDriver` に、プロジェクトの時計を返す `IWorldDeltaTimeSource` を渡して進める。（System の中でも `UnityEngine.Time` の読み取りは AG0001 / AG0002。駆動の形は検査なし）
 
@@ -119,7 +121,7 @@ public sealed class ItemPurchasedRelay : IInitializable, IDisposable
 ### MonoBehaviour
 
 - 引数なしの `Awake` / `Start` / `OnDestroy` / `Update` / `LateUpdate` / `FixedUpdate` を宣言しない。`Awake` / `Start` は非アクティブな GameObject では呼ばれず、1 度もアクティブにならなければ `OnDestroy` も呼ばれない。`Update` 系は呼ばれる順がコードから読めない。（AG0003）
-- 代わりに、抽象の側に interface を置き、生成と破棄を管理する側（Presenter や、VContainer の `IStartable` / `ITickable` / `IDisposable` を実装したクラス）からまとめて呼ぶ。（検査なし）
+- 代わりに、抽象の側に interface を置き、生成と破棄を管理する側からまとめて呼ぶ。VContainer の `IStartable` / `ITickable` などで呼ぶなら、それを実装するのは Presenter の型にする（6 章）。破棄は `IDisposable` で呼んでよい。（interface にするのは検査なし。エントリーポイントは AG0009）
 - `OnEnable` / `OnDisable` は使ってよい。ただし初期化はそこに頼らず、要る時に明示的に呼ぶ。（検査なし）
 
 ### ECS
@@ -139,14 +141,15 @@ public sealed class ItemPurchasedRelay : IInitializable, IDisposable
 - **AG0002**: 実時間の `Time` の読み取り。時計の入口と計測以外では時計に替える。入口と計測には `[AllowUnityTime("理由")]`。
 - **AG0003**: MonoBehaviour の引数なしの `Awake` / `Start` / `OnDestroy` / `Update` 系。抽象の interface にし、生成と破棄を管理する側から呼ぶ。シーンの起点などどうしても要る所だけ `[AllowUnityMessage("理由")]`。
 - **AG0004**: 許可の属性の理由が無い、空、空白を除いて 10 文字未満、文字列定数でない。理由が無いと、後から例外を外してよいか判断できない。なぜ例外なのかが分かる文に書き直す。
-- **AG0005**: このパッケージの ID を書いた `#pragma warning disable`、ID を書かない `#pragma warning disable`、CheckId がこのパッケージの ID の `[SuppressMessage]` による抑制。抑制すると逸脱がコードから見えなくなる。抑制をやめて直す。例外にするなら、許可の属性のある規則（AG0001〜AG0003）は属性と理由を書き、属性の無い規則（AG0006〜AG0008）はアセンブリ単位の `<アセンブリ名>.ruleset` で `Action="None"` にして理由をコメントに書く。
+- **AG0005**: このパッケージの ID を書いた `#pragma warning disable`、ID を書かない `#pragma warning disable`、CheckId がこのパッケージの ID の `[SuppressMessage]` による抑制。抑制すると逸脱がコードから見えなくなる。抑制をやめて直す。例外にするなら、許可の属性のある規則（AG0001〜AG0003、AG0009）は属性と理由を書き、属性の無い規則（AG0006〜AG0008）はアセンブリ単位の `<アセンブリ名>.ruleset` で `Action="None"` にして理由をコメントに書く。
 - **AG0006**: System の `OnUpdate` の中での `EntityQuery` の作成。`OnCreate` で作ってフィールドに持つ。
 - **AG0007**: Presenter 以外のアセンブリでの購読の interface の受け取り。購読を Presenter に移し、反応する層の抽象の interface を呼ぶ（5 章）。
 - **AG0008**: MessagePipe の publisher を受け取る ECS の System が `Amenone.EcsBridge.PublishSystem<TPublisher>` を継いでいない。`PublishSystem<TPublisher>` を継ぎ、複数の種類は publisher の束のクラスを型引数にする（8 章）。
+- **AG0009**: Presenter 以外のアセンブリの型が VContainer のエントリーポイント（`IInitializable`、`IStartable`、`ITickable` など）を実装している。処理を抽象の interface のメソッドにし、Presenter のエントリーポイントから呼ぶ（6 章）。時計を進める入口など Presenter の外でなければ成り立たない型だけ `[AllowEntryPoint("理由")]`。
 
-規則が対象にするライブラリ（UnityEngine、Unity.Entities、MessagePipe、`com.amenone.ecsbridge`）が見つからないアセンブリでは、その規則は何もしない。AG0004 と AG0005 は UnityEngine の無いアセンブリ（`noEngineReferences`）でも働く。`com.amenone.ecsbridge` が入っていないか、そのアセンブリがコンパイルの条件（Entities と VContainer が要る）で外れているプロジェクトでは、AG0008 は動かない。
+規則が対象にするライブラリ（UnityEngine、Unity.Entities、MessagePipe、VContainer、`com.amenone.ecsbridge`）が見つからないアセンブリでは、その規則は何もしない。AG0004 と AG0005 は UnityEngine の無いアセンブリ（`noEngineReferences`）でも働く。`com.amenone.ecsbridge` が入っていないか、そのアセンブリがコンパイルの条件（Entities と VContainer が要る）で外れているプロジェクトでは、AG0008 は動かない。
 
-規則が当たるのは、`amenone.architectureguard` を参照するアセンブリと、それを直接か間接に参照するアセンブリ。参照を足したアセンブリを参照するテストや Editor、`autoReferenced` の asmdef を通して参照する Assembly-CSharp にも当たる。アセンブリ丸ごと当てない時は、`<アセンブリ名>.ruleset` で AG0001〜AG0004 と AG0006〜AG0008 を `Action="None"` にし、理由をコメントに書く。メンバーごとの例外は ruleset でなく許可の属性で書く（属性があるのは AG0001〜AG0003）。AG0005 は ruleset でも外れない。当てたくないアセンブリでも、ID を書かない `#pragma warning disable` は AG0005 になるので、pragma には抑制する ID を書く。`CS0618` など、このパッケージ以外の ID を書いた pragma は AG0005 にならない。直接にも間接にも参照しないアセンブリは何も検査されない。
+規則が当たるのは、`amenone.architectureguard` を参照するアセンブリと、それを直接か間接に参照するアセンブリ。参照を足したアセンブリを参照するテストや Editor、`autoReferenced` の asmdef を通して参照する Assembly-CSharp にも当たる。アセンブリ丸ごと当てない時は、`<アセンブリ名>.ruleset` で AG0001〜AG0004 と AG0006〜AG0009 を `Action="None"` にし、理由をコメントに書く。メンバーや型ごとの例外は ruleset でなく許可の属性で書く（属性があるのは AG0001〜AG0003 と AG0009）。AG0005 は ruleset でも外れない。当てたくないアセンブリでも、ID を書かない `#pragma warning disable` は AG0005 になるので、pragma には抑制する ID を書く。`CS0618` など、このパッケージ以外の ID を書いた pragma は AG0005 にならない。直接にも間接にも参照しないアセンブリは何も検査されない。
 
 ## 10. プロジェクトの側で決める事
 
